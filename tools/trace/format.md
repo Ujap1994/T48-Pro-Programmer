@@ -53,7 +53,8 @@ The programmer's answer to the version request (`out` `00 00 00 00 00`,
 | 32 | 24 | serial number (text) | **zero** |
 
 The sanitizer is implemented and unit-tested in `packages/core`
-(`parseMiniproLog`, `sanitizeTrace`, Phase 1 Task 6). Raw logs and unreviewed
+(`parseMiniproLog`, `sanitizeTrace`, `serializeTrace`, Phase 1 Task 6;
+`tools/trace/convert.ts` is the command-line wrapper). Raw logs and unreviewed
 traces stay in the git-ignored `local/` folder.
 
 ## First observations (24LC64 read, firmware 0x123)
@@ -67,5 +68,6 @@ To be confirmed against `src/t48.c` while implementing the protocol (Task 8):
 | `0x39` | out 8 B, in 32 B | status poll; sent before each block, all zeros while healthy |
 | `0x0D` | out 8 B (`0D 00 80 00` + 32-bit LE address), in 128 B (`ep 0x82`) | read one 128-byte block at the address |
 
-A full 8 KiB read is 197 transfers: 1 version request, 1 begin transaction,
-64 × (status poll + block read), and an end-of-transaction exchange.
+A full 8 KiB read is 262 transfers: 1 version request/response, 1 begin
+transaction, 65 status polls (each with a response), 64 block reads (each with a
+128-byte response) and 1 end-of-transaction (`0x04`) command.

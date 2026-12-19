@@ -50,8 +50,9 @@ USB trace code; the `DEBUG_USB` switch exists in the git `main` branch
 (it only warns "Firmware is out of date", expecting `0x127`).
 
 **Finding 5 — the recorded read is deterministic.** A full read of the
-24LC64 is 197 USB transfers; two independent captures have the same length and
-reproduce the golden dump byte for byte. The version response contains the
+24LC64 is 262 USB transfers (version, begin, 65 status polls, 64 block reads,
+end); two independent captures have the same length and reproduce the golden
+dump byte for byte. The version response contains the
 device code and serial number, so traces are sanitized before they are
 committed (see `tools/trace/format.md`).
 

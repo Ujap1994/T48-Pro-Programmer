@@ -28,4 +28,4 @@ if [ ! -x "$workdir/minipro" ]; then
 fi
 
 MINIPRO_HOME="$workdir" "$workdir/minipro" -p "$chip" "$@" 2> "$out" >/dev/null
-echo "raw log written: $out ($(grep -c -a -E '^(.\[[0-9;]*m)?(Read|Write) [0-9]+ bytes' "$out") transfers)"
+echo "raw log written: $out ($(grep -c -a -E '(Read|Write) [0-9]+ bytes on endpoint' "$out") transfers)"
