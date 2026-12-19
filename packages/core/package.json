@@ -7,7 +7,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./usb-node": "./src/transport/usb-node.ts"
+    "./usb-node": "./src/transport/usb-node.ts",
+    "./chips-file": "./src/chips/file.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

@@ -16,3 +16,14 @@ export {
   type UsbErrorKind,
   type UsbPort,
 } from "./transport/usb";
+
+export {
+  checkWriteSize,
+  createChipDatabase,
+  expectedSize,
+  rowsToFile,
+  type ChipDatabase,
+  type ChipsFile,
+} from "./chips/database";
+export { decodePackage, packageLabel, type PackageInfo } from "./chips/package";
+export type { ChipEntry, ChipFilter, ChipType, SupportLevel } from "./chips/types";
