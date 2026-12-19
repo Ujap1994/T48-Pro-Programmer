@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  DeviceBusyError,
   DeviceNotFoundError,
   SimulatorTransport,
   createChipDatabase,
@@ -61,6 +62,48 @@ describe("DeviceService.probe", () => {
       connected: false,
       error: { code: "DEVICE_NOT_FOUND" },
     });
+  });
+});
+
+describe("DeviceService: the interface is exclusive", () => {
+  it("never lets the background probe collide with a job that starts at the same moment", async () => {
+    let inUse = false;
+    const sim = new SimulatorTransport();
+    const exclusive = (): Transport => ({
+      open: async () => {
+        if (inUse) throw new DeviceBusyError("The interface is already claimed.");
+        inUse = true;
+        await sim.open();
+      },
+      close: async () => {
+        inUse = false;
+        await sim.close();
+      },
+      write: (endpoint, data) => sim.write(endpoint, data),
+      read: (endpoint, length) => sim.read(endpoint, length),
+    });
+    const { service: s } = service({}, exclusive);
+    const probe = s.probe(); // in flight while the user presses "Read chip"
+    const outcome = await s.runJob({ kind: "read", chipId: LC64 }, () => {});
+    await probe;
+    expect(outcome.ok).toBe(true);
+  });
+
+  it("shares one probe between simultaneous callers", async () => {
+    let opened = 0;
+    const sim = new SimulatorTransport();
+    const counting = (): Transport => ({
+      open: async () => {
+        opened++;
+        await sim.open();
+      },
+      close: () => sim.close(),
+      write: (endpoint, data) => sim.write(endpoint, data),
+      read: (endpoint, length) => sim.read(endpoint, length),
+    });
+    const { service: s } = service({}, counting);
+    await Promise.all([s.probe(), s.probe(), s.probe()]);
+    expect(opened).toBe(1);
   });
 });
 

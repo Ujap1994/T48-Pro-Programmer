@@ -41,7 +41,7 @@ Windows, macOS and Linux.
 - CLI (`t48`) with JSON output and exit codes.
 - English/German UI, update notification (no auto-update).
 
-*Exit:* 24LC64 read/verify/write through GUI and CLI on real hardware, the same
+*Exit (reached):* 24LC64 read/verify/write through the GUI and CLI on real hardware, the same
 flows green against the simulator, CI on three OSes, draft release published.
 
 ### Phase 2 — Memory families · `v0.2`
@@ -89,17 +89,21 @@ verification tail here; most entries will start as *Experimental*.
 
 ## Release packages
 
-Planned for every release; each target is switched on when its pipeline is
-green, so the first releases may contain fewer.
+Built for every release by GitHub Actions. Each package is started once on its own platform
+(against the simulator) before it is published. **Only macOS has been tested on real hardware.**
 
-| Platform | Packages |
-|----------|----------|
-| Windows | x64 and arm64: installer + portable |
-| macOS | universal, arm64, x64: `.dmg` + `.zip` |
-| Linux | x64 and arm64: AppImage, deb, rpm, pacman, Snap, Flatpak, tar.gz |
+| Platform | Available now | Not available yet |
+|----------|---------------|-------------------|
+| macOS | arm64 and x64: `.dmg` + `.zip` | universal build |
+| Windows | x64 and arm64: installer + portable | |
+| Linux | x64 and arm64: AppImage, `.deb`, `.tar.gz` | `.rpm` and pacman (packaging fails, being investigated), Snap, Flatpak |
 
-Notes: Windows and Linux (Mint) are verified live on real hardware with the
-maintainer once the macOS version runs cleanly; until then those builds are
-*untested*. Linux packages ship udev rules. Current Electron does not support Windows 7/8. macOS builds are unsigned
-unless a signing identity is configured (the README explains how to open them).
-Windows may need a libusb-compatible driver.
+Windows and Linux (Mint) are verified live on real hardware with the maintainer once the macOS
+version runs cleanly; until then those builds are *untested*. Notes:
+
+- Current Electron does not support Windows 7/8.
+- macOS builds carry an ad-hoc signature only (no Apple developer certificate), so macOS asks for
+  confirmation on first start. The README explains how.
+- The Linux `.deb` installs the udev rule for the programmer; for the other Linux formats install
+  [`packaging/linux/60-t48-programmer.rules`](packaging/linux/60-t48-programmer.rules) by hand.
+- Windows may need a WinUSB driver.

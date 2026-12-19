@@ -81,13 +81,16 @@ developer certificate yet, so macOS shows a warning on first start. Right-click 
 xattr -dr com.apple.quarantine "/Applications/T48 Pro Programmer.app"
 ```
 
-**Windows and Linux.** Packages are planned for every release, but they have **not been tested on
-real hardware yet** (the maintainer tests them live after the macOS version is stable).
+**Windows and Linux.** Packages are built for every release (Windows installer and portable, Linux
+AppImage, `.deb` and `.tar.gz`; x64 and arm64) and each one is started once on its own platform
+before it is published. They have **not been tested on real hardware yet**: the maintainer tests
+them live after the macOS version is stable. `.rpm`, pacman, Snap, Flatpak and a universal macOS
+build are not available yet, see the [Roadmap](ROADMAP.md#release-packages).
 
 - Windows may need a WinUSB driver for the programmer (the driver installed by the vendor software
   should work; otherwise install one with [Zadig](https://zadig.akeo.ie/)).
-- Linux needs a udev rule so that your user may access the programmer:
-  [`packaging/linux/60-t48-programmer.rules`](packaging/linux/60-t48-programmer.rules).
+- Linux needs a udev rule so that your user may access the programmer. The `.deb` installs it; for
+  other formats install [`packaging/linux/60-t48-programmer.rules`](packaging/linux/60-t48-programmer.rules).
 
 ## Quick start
 

@@ -5,7 +5,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-First version (0.1.0).
+## [0.1.0] - 2026-12-19
+
+First version.
 
 ### Added
 
@@ -23,8 +25,11 @@ First version (0.1.0).
 - Update notification with *Cancel*, *Download* and *Skip this version*; nothing is installed
   automatically.
 - Documentation, roadmap and a Linux udev rule.
+- Packages for macOS (arm64, x64), Windows (x64, arm64) and Linux (x64, arm64), each started once on its
+  own platform before publishing.
 
 ### Notes
 
-- Windows and Linux builds are untested on real hardware.
+- Only macOS has been tested on real hardware. Windows and Linux builds are untested.
+- Not available yet: macOS universal build, `.rpm`, pacman, Snap and Flatpak packages.
 - macOS builds are not signed with an Apple developer certificate.

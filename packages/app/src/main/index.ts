@@ -120,7 +120,10 @@ async function start(): Promise<void> {
     void requestClose();
   });
 
-  window.webContents.once("did-finish-load", () => void maybeCheckForUpdate(settings));
+  window.webContents.once("did-finish-load", () => {
+    // A failing update check (for example a read-only profile) must never disturb the app.
+    void maybeCheckForUpdate(settings).catch(() => undefined);
+  });
 }
 
 function createWindow(): BrowserWindow {

@@ -34,6 +34,8 @@ export interface DeviceServiceDeps {
 export class DeviceService {
   private controller: AbortController | undefined;
   private lastState: DeviceState = { connected: false };
+  /** The probe that is running right now; the interface is exclusive, so jobs wait for it. */
+  private probing: Promise<DeviceState> | undefined;
 
   constructor(private readonly deps: DeviceServiceDeps) {}
 
@@ -42,8 +44,15 @@ export class DeviceService {
   }
 
   /** Is a T48 reachable? While a job runs the last known state is returned. */
-  async probe(): Promise<DeviceState> {
-    if (this.busy) return this.lastState;
+  probe(): Promise<DeviceState> {
+    if (this.busy) return Promise.resolve(this.lastState);
+    this.probing ??= this.probeOnce().finally(() => {
+      this.probing = undefined;
+    });
+    return this.probing;
+  }
+
+  private async probeOnce(): Promise<DeviceState> {
     try {
       const device = await T48Device.connect(this.deps.createTransport());
       const info = device.info;
@@ -65,6 +74,7 @@ export class DeviceService {
     const controller = new AbortController();
     this.controller = controller;
     try {
+      await this.probing; // never claim the interface while a probe still holds it
       const chip = this.deps.chips.get(spec.chipId);
       if (!chip) {
         return fail("UNKNOWN_CHIP", `Unknown chip "${spec.chipId}".`);
