@@ -1,0 +1,183 @@
+import { Cmd, Endpoint } from "../t48/commands";
+import {
+  DeviceBusyError,
+  TransportError,
+  TransportTimeoutError,
+  type Transport,
+} from "../transport/transport";
+
+export interface SimulatorOptions {
+  /** Initial chip contents; shorter data is padded with 0xFF, a blank chip is all 0xFF. */
+  contents?: Uint8Array;
+  faults?: {
+    /** Another program holds the interface: `open()` fails. */
+    busy?: boolean;
+    /** The programmer reports over-current as soon as the chip is powered. */
+    overcurrent?: boolean;
+    /** The programmer disappears after this many transfers. */
+    unplugAfterTransfers?: number;
+    /** The programmer's verify-while-writing fails at this address. */
+    verifyFailAddress?: number;
+  };
+}
+
+const le16 = (b: Uint8Array, at: number): number => (b[at] ?? 0) | ((b[at + 1] ?? 0) << 8);
+const le32 = (b: Uint8Array, at: number): number => (le16(b, at) | (le16(b, at + 2) << 16)) >>> 0;
+const MIN_PAYLOAD_READ = 64;
+
+/**
+ * A virtual T48 with one I2C EEPROM in its socket. It speaks the same wire
+ * format as the real programmer for the commands this app implements
+ * (checked against recorded traffic), so `T48Device` runs on it unchanged.
+ */
+export class SimulatorTransport implements Transport {
+  private opened = false;
+  private memory: Uint8Array;
+  private on = false;
+  private transfers = 0;
+  private gone = false;
+  private readonly replies = new Map<number, Uint8Array[]>();
+  private pendingWrite: { address: number; size: number } | undefined;
+  private writeStatus: { error: number; address: number; c1: number; c2: number } | undefined;
+
+  constructor(private readonly options: SimulatorOptions = {}) {
+    this.memory = Uint8Array.from(options.contents ?? []);
+  }
+
+  /** True while the chip is powered (between BEGIN and END transaction). */
+  get powered(): boolean {
+    return this.on;
+  }
+
+  /** The current chip contents. */
+  contents(): Uint8Array {
+    return Uint8Array.from(this.memory);
+  }
+
+  async open(): Promise<void> {
+    if (this.options.faults?.busy)
+      throw new DeviceBusyError("The simulated programmer is in use by another program.");
+    this.opened = true;
+  }
+
+  async close(): Promise<void> {
+    this.opened = false;
+  }
+
+  async write(endpoint: number, data: Uint8Array): Promise<void> {
+    this.transfer();
+    if (endpoint === Endpoint.DATA_OUT) return this.receivePayload(data);
+    if (endpoint !== Endpoint.COMMAND_OUT)
+      throw new TransportError(`Simulator: unexpected write endpoint 0x${endpoint.toString(16)}.`);
+    this.command(data);
+  }
+
+  async read(endpoint: number, length: number): Promise<Uint8Array> {
+    this.transfer();
+    const reply = this.replies.get(endpoint)?.shift();
+    if (!reply)
+      throw new TransportTimeoutError(
+        `Simulator: no data pending on endpoint 0x${endpoint.toString(16)}.`,
+      );
+    if (reply.length > length)
+      throw new TransportError("Simulator: reply is longer than the requested length.");
+    return reply;
+  }
+
+  private transfer(): void {
+    if (!this.opened) throw new TransportError("The programmer connection is not open.");
+    this.transfers++;
+    const limit = this.options.faults?.unplugAfterTransfers;
+    if (this.gone || (limit !== undefined && this.transfers > limit)) {
+      this.gone = true;
+      this.on = false;
+      throw new TransportError("USB transfer failed: device disconnected");
+    }
+  }
+
+  private queue(endpoint: number, data: Uint8Array): void {
+    const list = this.replies.get(endpoint) ?? [];
+    list.push(data);
+    this.replies.set(endpoint, list);
+  }
+
+  private command(message: Uint8Array): void {
+    switch (message[0]) {
+      case Cmd.VERSION:
+        return this.queue(Endpoint.REPLY_IN, this.versionReply());
+      case Cmd.BEGIN_TRANSACTION:
+        return this.begin(message);
+      case Cmd.REQUEST_STATUS:
+        return this.queue(Endpoint.REPLY_IN, this.statusReply());
+      case Cmd.READ_CODE:
+        return this.readBlock(message);
+      case Cmd.WRITE_CODE:
+        this.pendingWrite = { address: le32(message, 4), size: le16(message, 2) };
+        return;
+      case Cmd.END_TRANSACTION:
+        this.on = false;
+        return;
+      default:
+        throw new TransportError(
+          `Simulator does not implement command 0x${(message[0] ?? 0).toString(16)}.`,
+        );
+    }
+  }
+
+  private begin(message: Uint8Array): void {
+    const size = le32(message, 16);
+    const memory = new Uint8Array(size).fill(0xff);
+    memory.set(this.memory.subarray(0, size));
+    this.memory = memory;
+    this.on = true;
+    this.writeStatus = undefined;
+  }
+
+  private readBlock(message: Uint8Array): void {
+    const size = le16(message, 2);
+    const address = le32(message, 4);
+    const reply = new Uint8Array(Math.max(size, MIN_PAYLOAD_READ)).fill(0xff);
+    reply.set(this.memory.subarray(address, address + size));
+    this.queue(Endpoint.DATA_IN, reply);
+  }
+
+  private receivePayload(payload: Uint8Array): void {
+    const pending = this.pendingWrite;
+    if (!pending) throw new TransportError("Simulator: payload received without a write command.");
+    this.pendingWrite = undefined;
+    const failAt = this.options.faults?.verifyFailAddress;
+    for (let i = 0; i < pending.size; i++) {
+      const address = pending.address + i;
+      const wanted = payload[i] ?? 0xff;
+      if (failAt === address && !this.writeStatus) {
+        this.writeStatus = { error: 1, address, c1: this.memory[address] ?? 0xff, c2: wanted };
+        continue; // the chip keeps its old value at the failing address
+      }
+      this.memory[address] = wanted;
+    }
+  }
+
+  private versionReply(): Uint8Array {
+    const reply = new Uint8Array(63);
+    reply.set([0x00, 0x01, 0x30, 0x00, 0x23, 0x01, 0x07, 0x00]);
+    reply.set(new TextEncoder().encode("2024-01-0100:00"), 8); // date text, 16 bytes with the NUL
+    reply.set([0x1a, 0x06, 0x00, 0x00, 0x01, 0x00, 0x00], 56); // supply voltage, USB speed
+    return reply; // device code and serial number stay zero on purpose
+  }
+
+  private statusReply(): Uint8Array {
+    const reply = new Uint8Array(32);
+    const status = this.writeStatus;
+    if (status) {
+      reply[0] = status.error;
+      reply[2] = status.c1 & 0xff;
+      reply[4] = status.c2 & 0xff;
+      reply[8] = status.address & 0xff;
+      reply[9] = (status.address >>> 8) & 0xff;
+      reply[10] = (status.address >>> 16) & 0xff;
+      reply[11] = (status.address >>> 24) & 0xff;
+    }
+    reply[12] = this.on && this.options.faults?.overcurrent ? 1 : 0;
+    return reply;
+  }
+}

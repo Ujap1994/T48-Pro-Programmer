@@ -58,3 +58,5 @@ export {
 export { backupFileName, saveBackup, type SavedBackup } from "./safety/backup";
 export { safeWrite, type SafeWriteOptions, type SafeWriteResult } from "./safety/safe-write";
 export type { JobPhase, VerifyResult } from "./t48/ops-i2c";
+
+export { SimulatorTransport, type SimulatorOptions } from "./simulator/simulator";
