@@ -8,6 +8,9 @@ import { _electron as electron, type ElectronApplication, type Page } from "@pla
 /** Tests run from the repository root (see playwright.config.ts). */
 export const APP_DIR = resolve(process.cwd(), "packages", "app");
 
+/** GitHub's Linux runners cannot set up Chromium's SUID sandbox; the renderer sandbox itself stays on. */
+export const CI_ARGS = process.platform === "linux" && process.env.CI ? ["--no-sandbox"] : [];
+
 export interface Session {
   app: ElectronApplication;
   win: Page;
@@ -41,7 +44,7 @@ export async function launch(options: LaunchOptions = {}): Promise<Session> {
     );
   }
   const app = await electron.launch({
-    args: [APP_DIR],
+    args: [APP_DIR, ...CI_ARGS],
     env: {
       ...process.env,
       T48_SIMULATOR: "1",
@@ -103,7 +106,10 @@ export function startSecondInstance(
   env: Record<string, string>,
 ): Promise<number | null> {
   return new Promise((resolve) => {
-    const child = spawn(execPath, [APP_DIR], { env: { ...process.env, ...env }, stdio: "ignore" });
+    const child = spawn(execPath, [APP_DIR, ...CI_ARGS], {
+      env: { ...process.env, ...env },
+      stdio: "ignore",
+    });
     const timer = setTimeout(() => {
       child.kill();
       resolve(null);
