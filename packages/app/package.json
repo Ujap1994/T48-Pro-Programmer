@@ -1,0 +1,26 @@
+{
+  "name": "@t48/app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "T48 Pro Programmer desktop application (unofficial)",
+  "license": "GPL-3.0-or-later",
+  "author": "T48 Pro Programmer contributors",
+  "homepage": "https://github.com/Ujap1994/T48-Pro-Programmer",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "pack": "electron-vite build && electron-builder --dir",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@t48/core": "*",
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "usb": "^3.3.1"
+  }
+}

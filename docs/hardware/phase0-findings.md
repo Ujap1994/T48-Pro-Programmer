@@ -54,3 +54,39 @@ USB trace code; the `DEBUG_USB` switch exists in the git `main` branch
 reproduce the golden dump byte for byte. The version response contains the
 device code and serial number, so traces are sanitized before they are
 committed (see `tools/trace/format.md`).
+
+## USB access from Electron (Task 4) — exit gate
+
+**Finding 6 — the `usb` npm package (v3.x) works, but it is not libusb.** Version 3
+is a Rust rewrite (nusb + napi-rs) with a WebUSB-style API and per-platform
+native packages (including `win32-arm64` and `linux-arm64`). The design
+originally assumed libusb. Verified on the real device:
+
+| Environment | Result |
+|-------------|--------|
+| Plain Node 24 | find, open, claim interface 0, release: OK |
+| Electron 45 (from source) | open + release: OK |
+| **Packaged macOS app** (`electron-builder --dir`, arm64) | open + release: OK — native module found under `app.asar.unpacked` |
+
+Interface 0 exposes four bulk endpoints (`0x01`, `0x81`, `0x02`, `0x82`, 512-byte packets).
+
+**Finding 7 — real error messages (macOS).**
+
+| Situation | Message |
+|-----------|---------|
+| Interface already held (second handle) | `claimInterface error: could not open interface for exclusive access (error 0xe00002c5)` |
+| Read with nothing pending, 300 ms timeout | `Cancelled` |
+
+`UsbTransport` classifies these (and the documented Windows `NOT_SUPPORTED` /
+Linux permission cases) into distinct error types.
+
+**Finding 8 — Windows driver (not verified).** minipro talks to the device
+through **WinUSB** directly (`src/usb_win.c`), and `usb` v3 also needs a WinUSB
+driver. The driver installed by the vendor software should therefore work; if
+not, a WinUSB driver can be installed with Zadig. This could not be tested
+without a Windows machine and is documented as such.
+
+**Finding 9 — npm 11 blocks install scripts by default.** Electron's binary is
+not downloaded automatically; `node node_modules/electron/install.js` (or an
+`allowScripts` entry) is needed. `npm audit` reports findings only in
+development-only tooling (`--omit=dev`: 0).
