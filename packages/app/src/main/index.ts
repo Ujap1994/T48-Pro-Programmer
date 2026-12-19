@@ -32,6 +32,10 @@ function locale(settings: AppSettings): Locale {
   return app.getLocale().toLowerCase().startsWith("de") ? "de" : "en";
 }
 
+function defaultBackupDir(): string {
+  return join(app.getPath("documents"), "T48 Pro Programmer", "Backups");
+}
+
 function chipsPath(): string {
   return app.isPackaged
     ? join(process.resourcesPath, "chips.json")
@@ -63,8 +67,7 @@ async function start(): Promise<void> {
   const service = new DeviceService({
     createTransport: (): Transport => simulator ?? new UsbTransport(nodeUsbBackend),
     chips,
-    backupDir: () =>
-      settings.get().backupDir ?? join(app.getPath("documents"), "T48 Pro Programmer", "Backups"),
+    backupDir: () => settings.get().backupDir ?? defaultBackupDir(),
   });
 
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
@@ -226,6 +229,7 @@ function registerIpc(
     simulator: SIMULATOR,
     locale: app.getLocale(),
     platform: process.platform,
+    backupDir: settings.get().backupDir ?? defaultBackupDir(),
   }));
 }
 

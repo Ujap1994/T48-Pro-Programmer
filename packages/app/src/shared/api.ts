@@ -83,6 +83,12 @@ export interface T48Api {
     onAvailable(callback: (info: UpdateInfo) => void): () => void;
   };
   app: {
-    info(): Promise<{ version: string; simulator: boolean; locale: string; platform: string }>;
+    info(): Promise<{
+      version: string;
+      simulator: boolean;
+      locale: string;
+      platform: string;
+      backupDir: string;
+    }>;
   };
 }

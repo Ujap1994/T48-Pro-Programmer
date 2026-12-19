@@ -1,0 +1,157 @@
+import { describe, expect, it } from "vitest";
+import { de } from "../src/renderer/i18n/de";
+import { en } from "../src/renderer/i18n/en";
+import { pickLanguage, translate } from "../src/renderer/i18n";
+import {
+  formatBytes,
+  formatHexRow,
+  progressPercent,
+  visibleRows,
+} from "../src/renderer/lib/format";
+import { buildInsertionSvg, insertionKind } from "../src/renderer/lib/insertion";
+
+const placeholders = (text: string): string[] =>
+  [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();
+
+describe("i18n", () => {
+  it("has exactly the same keys and placeholders in English and German", () => {
+    expect(Object.keys(de).sort()).toEqual(Object.keys(en).sort());
+    for (const key of Object.keys(en) as (keyof typeof en)[]) {
+      expect(placeholders(de[key]), key).toEqual(placeholders(en[key]));
+      expect(en[key].trim(), `en ${key}`).not.toBe("");
+      expect(de[key].trim(), `de ${key}`).not.toBe("");
+    }
+  });
+
+  it("fills placeholders and falls back to English for a missing German key", () => {
+    expect(translate("en", "chips.count", { count: 5 })).toContain("5");
+    expect(translate("de", "chips.count", { count: 5 })).toContain("5");
+    expect(translate("de", "does.not.exist" as never)).toBe("does.not.exist");
+  });
+
+  it("follows the system language by default and respects an explicit choice", () => {
+    expect(pickLanguage("auto", "de-DE")).toBe("de");
+    expect(pickLanguage("auto", "en-US")).toBe("en");
+    expect(pickLanguage("auto", "fr-FR")).toBe("en");
+    expect(pickLanguage("de", "en-US")).toBe("de");
+    expect(pickLanguage("en", "de-DE")).toBe("en");
+  });
+});
+
+describe("insertion graphic", () => {
+  const labels = {
+    pin1: "Pin 1",
+    lever: "Lever",
+    adapter: "Needs an adapter",
+    unverified: "Placement not verified",
+  };
+
+  it("draws a DIP8 chip with eight numbered pins and a marked pin 1", () => {
+    const svg = buildInsertionSvg(
+      { label: "DIP8", pinCount: 8, chipName: "24LC64", verified: true },
+      labels,
+    );
+    expect(svg.startsWith("<svg")).toBe(true);
+    expect((svg.match(/data-pin="\d+"/g) ?? []).length).toBe(8);
+    expect(svg).toContain('data-pin1="true"');
+    expect(svg).toContain("Pin 1");
+    expect(svg).not.toContain("unverified");
+  });
+
+  it("warns when the placement is not verified", () => {
+    const svg = buildInsertionSvg(
+      { label: "DIP8", pinCount: 8, chipName: "24LC64", verified: false },
+      labels,
+    );
+    expect(svg).toContain("unverified");
+    expect(svg).toContain("Placement not verified");
+  });
+
+  it("escapes the chip name so it can never inject markup", () => {
+    const svg = buildInsertionSvg(
+      { label: "DIP8", pinCount: 8, chipName: 'A&B<script>"x"', verified: true },
+      labels,
+    );
+    expect(svg).not.toContain("<script>");
+    expect(svg).toContain("A&amp;B&lt;script&gt;");
+  });
+
+  it("shortens long chip names before escaping, never cutting an entity in half", () => {
+    const svg = buildInsertionSvg(
+      { label: "DIP8", pinCount: 8, chipName: "AAAAAAAAAAAAAA&&&&&&", verified: true },
+      labels,
+    );
+    const shown = /class="chip-name">([^<]*)</.exec(svg)![1]!;
+    expect(shown).toBe("AAAAAAAAAAAAAA&amp;…");
+  });
+
+  it("explains that surface-mount packages need an adapter instead of drawing a socket placement", () => {
+    expect(insertionKind("SOIC8")).toEqual({ kind: "adapter", label: "SOIC8" });
+    expect(insertionKind("DIP28")).toEqual({ kind: "direct", pins: 28 });
+    const svg = buildInsertionSvg(
+      { label: "SOIC8", pinCount: 8, chipName: "24LC64@SOIC8", verified: false },
+      labels,
+    );
+    expect(svg).toContain("Needs an adapter");
+    expect(svg).not.toContain("data-pin=");
+  });
+
+  it("handles the largest DIP (48 pins) without leaving the drawing", () => {
+    const svg = buildInsertionSvg(
+      { label: "DIP48", pinCount: 48, chipName: "X", verified: true },
+      labels,
+    );
+    expect((svg.match(/data-pin="\d+"/g) ?? []).length).toBe(48);
+  });
+});
+
+describe("hex view helpers", () => {
+  it("formats a 16-byte row with offset, hex and printable ASCII", () => {
+    const data = Uint8Array.from([0x48, 0x69, 0x00, 0xff, ...new Array(12).fill(0x41)]);
+    expect(formatHexRow(data, 0)).toEqual({
+      offset: "00000000",
+      hex: ["48", "69", "00", "ff", ...new Array(12).fill("41")],
+      ascii: "Hi..AAAAAAAAAAAA",
+    });
+  });
+
+  it("pads the last short row", () => {
+    const row = formatHexRow(Uint8Array.from([1, 2, 3]), 0);
+    expect(row.hex).toHaveLength(3);
+    expect(row.ascii).toBe("...");
+  });
+
+  it("renders only the rows in view (plus a margin) for a large buffer", () => {
+    const range = visibleRows({
+      scrollTop: 0,
+      rowHeight: 20,
+      viewportHeight: 400,
+      totalRows: 100_000,
+      overscan: 5,
+    });
+    expect(range).toEqual({ first: 0, last: 25 });
+    expect(
+      visibleRows({
+        scrollTop: 2000,
+        rowHeight: 20,
+        viewportHeight: 400,
+        totalRows: 100_000,
+        overscan: 5,
+      }),
+    ).toEqual({ first: 95, last: 125 });
+    expect(
+      visibleRows({ scrollTop: 0, rowHeight: 20, viewportHeight: 400, totalRows: 3, overscan: 5 }),
+    ).toEqual({ first: 0, last: 3 });
+  });
+});
+
+describe("number formatting", () => {
+  it("formats sizes and progress", () => {
+    expect(formatBytes(8192)).toBe("8 KiB");
+    expect(formatBytes(512)).toBe("512 B");
+    expect(formatBytes(1_048_576)).toBe("1 MiB");
+    expect(progressPercent(64, 128)).toBe(50);
+    expect(progressPercent(0, 0)).toBe(0);
+    expect(progressPercent(200, 100)).toBe(100);
+  });
+});
