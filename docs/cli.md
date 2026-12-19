@@ -1,0 +1,113 @@
+# Command line reference
+
+```
+t48 <command> [options]
+```
+
+The CLI uses the same engine as the app. It is meant for scripts and for other programs.
+
+## Commands
+
+| Command | Purpose |
+|---------|---------|
+| `t48 devices` | List connected programmers |
+| `t48 info` | Show model, firmware and USB details of the programmer |
+| `t48 chips <query>` | Search the chip list. Filters: `--manufacturer`, `--type`, `--package`, `--support`, `--limit N` |
+| `t48 read --chip <id> --out <file>` | Read the whole chip into a file |
+| `t48 write --chip <id> --in <file>` | Write a file to a chip: safety checks, automatic backup, write, verify |
+| `t48 verify --chip <id> --in <file>` | Compare a chip with a file |
+
+### Choosing the chip
+
+`--chip` takes the full id (`MICROCHIP memory/24LC64`) or a plain name (`24LC64`). A plain name that
+exists for several manufacturers is refused with a list of the full ids. Find ids with `t48 chips`.
+
+### `write` options
+
+| Option | Meaning |
+|--------|---------|
+| `--backup-dir <dir>` | Folder for the automatic backup (default `./t48-backups`) |
+| `--dry-run` | Run the safety checks and the size check, write nothing |
+| `--force` | Continue although a safety check failed. Cannot make an unsupported chip programmable |
+
+### Global options
+
+| Option | Meaning |
+|--------|---------|
+| `--json` | Print **one JSON object** on stdout (progress and logs go to stderr) |
+| `--simulator` | Use the built-in virtual T48 (state lives for one command) |
+| `--lang en\|de` | Language of the messages (default: system language) |
+| `--quiet` | No progress line |
+| `--help` | Show usage |
+
+## Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | Success |
+| `1` | Unexpected error |
+| `2` | Usage problem, chip not supported, or data that does not fit the chip |
+| `3` | Programmer not found, busy, access denied, or connection lost |
+| `4` | A safety check failed |
+| `5` | Verification failed (data differs) |
+| `6` | The programmer reported over-current |
+| `130` | Cancelled (Ctrl+C) |
+
+## JSON output
+
+Every command prints one object. `ok` tells success; on failure `error.code` is stable:
+
+```json
+{ "ok": true, "command": "read", "chip": "MICROCHIP memory/24LC64", "bytes": 8192, "file": "dump.bin" }
+```
+
+```json
+{ "ok": false, "command": "write", "error": { "code": "INVALID_DATA",
+  "message": "The file has 8191 bytes, but 24LC64 holds exactly 8192 bytes (0x2000)." } }
+```
+
+Error codes: `USAGE`, `INVALID_DATA`, `UNSUPPORTED_CHIP`, `DEVICE_NOT_FOUND`, `DEVICE_BUSY`,
+`DEVICE_ACCESS`, `DEVICE_LOST`, `TRANSPORT`, `PREFLIGHT_FAILED`, `VERIFY_FAILED`, `OVERCURRENT`,
+`ABORTED`, `ERROR`. A failed safety check also carries the `preflight` report.
+
+`write --dry-run --json` returns the report without writing:
+
+```json
+{ "ok": true, "command": "write", "dryRun": true, "chip": "MICROCHIP memory/24LC64",
+  "bytes": 8192, "preflight": { "ok": true, "checks": [ { "id": "contacts", "status": "skipped", "message": "..." } ] } }
+```
+
+Check statuses: `pass`, `warn`, `fail`, `skipped` (not available, **never** a pass) and `deferred`
+(checked automatically while the job runs).
+
+## Examples
+
+Back up a chip, then program a second one from the same dump:
+
+```sh
+t48 read  --chip "MICROCHIP memory/24LC64" --out golden.bin
+# ... swap the chip ...
+t48 write --chip "MICROCHIP memory/24LC64" --in golden.bin --backup-dir ./backups
+```
+
+A script that reacts to the result:
+
+```sh
+if ! t48 write --chip "MICROCHIP memory/24LC64" --in image.bin --json > result.json; then
+  echo "failed with exit code $?"; cat result.json
+fi
+```
+
+Programming an RTC or other devices through the adapter sockets is planned (see the
+[Roadmap](../ROADMAP.md)); it depends on measurements of the programmer's pin timing.
+
+## Running from a source checkout
+
+```sh
+npm ci
+npm run build -w @t48/cli
+node packages/cli/bin/t48.js info
+```
+
+The chip list is found automatically in a source checkout; otherwise set `T48_CHIPS_FILE` to the
+path of `chips.json`.

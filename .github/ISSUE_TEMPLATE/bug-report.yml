@@ -1,0 +1,27 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "This is open-source software that may contain errors. Please **do not post serial numbers or personal data**."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: input
+    id: version
+    attributes:
+      label: App version and operating system
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Error message (the "Details" text) if there is one

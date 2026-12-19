@@ -16,7 +16,9 @@
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:e2e": "npm run build -w @t48/app && playwright test",
+    "docs:screenshots": "T48_SCREENSHOTS=1 npm run test:e2e -- screenshots"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

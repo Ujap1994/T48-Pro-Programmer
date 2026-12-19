@@ -7,6 +7,8 @@ import {
 } from "../transport/transport";
 
 export interface SimulatorOptions {
+  /** Delay added to every transfer, to imitate a slow device (tests of long-running jobs). */
+  latencyMs?: number;
   /** Initial chip contents; shorter data is padded with 0xFF, a blank chip is all 0xFF. */
   contents?: Uint8Array;
   faults?: {
@@ -65,6 +67,7 @@ export class SimulatorTransport implements Transport {
   }
 
   async write(endpoint: number, data: Uint8Array): Promise<void> {
+    await this.delay();
     this.transfer();
     if (endpoint === Endpoint.DATA_OUT) return this.receivePayload(data);
     if (endpoint !== Endpoint.COMMAND_OUT)
@@ -73,6 +76,7 @@ export class SimulatorTransport implements Transport {
   }
 
   async read(endpoint: number, length: number): Promise<Uint8Array> {
+    await this.delay();
     this.transfer();
     const reply = this.replies.get(endpoint)?.shift();
     if (!reply)
@@ -82,6 +86,11 @@ export class SimulatorTransport implements Transport {
     if (reply.length > length)
       throw new TransportError("Simulator: reply is longer than the requested length.");
     return reply;
+  }
+
+  private async delay(): Promise<void> {
+    const ms = this.options.latencyMs ?? 0;
+    if (ms > 0) await new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   private transfer(): void {

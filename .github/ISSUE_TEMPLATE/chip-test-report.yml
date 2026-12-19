@@ -1,0 +1,40 @@
+name: Chip test report
+description: Tell us how a chip behaved on your T48
+title: "Chip test: <chip name>"
+labels: ["chip-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! Reports like this move chips up the support ladder. **Do not post serial numbers.**
+  - type: input
+    id: chip
+    attributes:
+      label: Chip (as shown in the app)
+      placeholder: "MICROCHIP memory/24LC64"
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: What worked
+      multiple: true
+      options: [Read, Write, Verify, Nothing worked]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version and operating system
+      placeholder: "0.1.0 on macOS 15"
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Programmer firmware (shown in the header)
+      placeholder: "00.1.35"
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes, error messages, how the chip was inserted

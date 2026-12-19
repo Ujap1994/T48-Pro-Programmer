@@ -105,6 +105,16 @@ describe("releaseFetcher", () => {
     expect(Object.keys(seen[0]!.headers).sort()).toEqual(["Accept", "User-Agent"]);
   });
 
+  it("can be pointed at another API base (used by the end-to-end tests)", async () => {
+    let seen = "";
+    const fake = (async (url: string) => {
+      seen = url;
+      return { ok: true, json: async () => ({}) } as Response;
+    }) as unknown as typeof fetch;
+    await releaseFetcher("0.1.0", fake, "http://127.0.0.1:1234/repos/x/y")();
+    expect(seen).toBe("http://127.0.0.1:1234/repos/x/y/releases/latest");
+  });
+
   it("treats an HTTP error as a failure", async () => {
     const fake = (async () => ({ ok: false, status: 403 }) as Response) as unknown as typeof fetch;
     await expect(releaseFetcher("0.1.0", fake)()).rejects.toThrow(/403/);

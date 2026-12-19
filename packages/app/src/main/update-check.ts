@@ -111,8 +111,11 @@ export async function checkForUpdate(
 export function releaseFetcher(
   current: string,
   fetchImpl: typeof fetch = fetch,
+  apiBase: string = API,
 ): () => Promise<unknown> {
-  const url = isPrerelease(current) ? `${API}/releases?per_page=10` : `${API}/releases/latest`;
+  const url = isPrerelease(current)
+    ? `${apiBase}/releases?per_page=10`
+    : `${apiBase}/releases/latest`;
   return async () => {
     const response = await fetchImpl(url, {
       headers: { Accept: "application/vnd.github+json", "User-Agent": "t48-pro-programmer" },

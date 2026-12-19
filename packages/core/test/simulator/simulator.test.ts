@@ -106,6 +106,15 @@ describe("simulator faults", () => {
     expect(sim.powered).toBe(false);
   });
 
+  it("can be slowed down: latencyMs delays every transfer (used to test long-running jobs)", async () => {
+    const sim = new SimulatorTransport({ latencyMs: 20 });
+    await sim.open();
+    const started = Date.now();
+    await sim.write(0x01, new Uint8Array(5));
+    await sim.read(0x81, 80);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(35);
+  });
+
   it("rejects a command it does not implement instead of answering silently", async () => {
     const sim = new SimulatorTransport();
     await sim.open();

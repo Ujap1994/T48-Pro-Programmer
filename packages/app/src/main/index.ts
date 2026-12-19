@@ -21,6 +21,12 @@ import { smoke } from "./smoke";
 import { checkForUpdate, releaseFetcher } from "./update-check";
 
 const SIMULATOR = process.env.T48_SIMULATOR === "1" || process.argv.includes("--simulator");
+
+// Test hooks (used by the end-to-end tests; harmless otherwise): isolated settings and
+// backups, a slow simulator, and another update API.
+if (process.env.T48_USER_DATA) app.setPath("userData", process.env.T48_USER_DATA);
+const SIM_LATENCY_MS = Number(process.env.T48_SIM_LATENCY_MS ?? 0) || 0;
+const UPDATE_API = process.env.T48_UPDATE_API;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_SEARCH_RESULTS = 200;
 
@@ -33,7 +39,9 @@ function locale(settings: AppSettings): Locale {
 }
 
 function defaultBackupDir(): string {
-  return join(app.getPath("documents"), "T48 Pro Programmer", "Backups");
+  return (
+    process.env.T48_BACKUP_DIR ?? join(app.getPath("documents"), "T48 Pro Programmer", "Backups")
+  );
 }
 
 function chipsPath(): string {
@@ -63,7 +71,7 @@ async function start(): Promise<void> {
   const settings = new SettingsStore(join(app.getPath("userData"), "settings.json"));
   await settings.load();
   const chips = createChipDatabase(readChipsFile(chipsPath()));
-  const simulator = SIMULATOR ? new SimulatorTransport() : undefined;
+  const simulator = SIMULATOR ? new SimulatorTransport({ latencyMs: SIM_LATENCY_MS }) : undefined;
   const service = new DeviceService({
     createTransport: (): Transport => simulator ?? new UsbTransport(nodeUsbBackend),
     chips,
@@ -214,7 +222,7 @@ function registerIpc(
   ipcMain.handle(CH.updateCheck, () =>
     checkForUpdate(
       app.getVersion(),
-      releaseFetcher(app.getVersion()),
+      releaseFetcher(app.getVersion(), fetch, UPDATE_API),
       settings.get().skippedVersions,
     ),
   );
@@ -253,7 +261,7 @@ async function maybeCheckForUpdate(settings: SettingsStore): Promise<void> {
   await settings.update({ lastUpdateCheck: Date.now() });
   const info = await checkForUpdate(
     app.getVersion(),
-    releaseFetcher(app.getVersion()),
+    releaseFetcher(app.getVersion(), fetch, UPDATE_API),
     current.skippedVersions,
   );
   if (info && window && !window.isDestroyed()) window.webContents.send(CH.updateAvailable, info);

@@ -1,0 +1,4 @@
+# Lets the logged-in user access the XGecu T48 programmer without root.
+# Install: sudo cp 60-t48-programmer.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+# Then unplug and replug the programmer.
+SUBSYSTEM=="usb", ATTR{idVendor}=="a466", ATTR{idProduct}=="0a53", MODE="0660", TAG+="uaccess", GROUP="plugdev"
