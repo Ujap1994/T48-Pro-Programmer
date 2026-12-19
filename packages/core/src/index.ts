@@ -27,3 +27,21 @@ export {
 } from "./chips/database";
 export { decodePackage, packageLabel, type PackageInfo } from "./chips/package";
 export type { ChipEntry, ChipFilter, ChipType, SupportLevel } from "./chips/types";
+
+export { T48Device } from "./t48/device";
+export type { DeviceInfo, DeviceStatus } from "./t48/commands";
+export {
+  BootloaderModeError,
+  DeviceLostError,
+  InvalidDataError,
+  JobAbortedError,
+  NotAT48Error,
+  OvercurrentError,
+  ProtocolError,
+  T48Error,
+  UnsupportedChipError,
+  VerifyError,
+} from "./t48/errors";
+export { readChip, verifyChip, writeChip, type JobEvents } from "./t48/ops-i2c";
+export { ReplayTransport, TraceMismatchError } from "./transport/replay";
+export { parseTrace, serializeTrace, type Trace, type TraceEntry } from "./transport/trace";

@@ -30,8 +30,14 @@ describe("committed chip database (data/chips.json)", () => {
     }
   });
 
-  it("marks the 24Cxx I2C EEPROM family as experimental and everything else as listed", () => {
+  it("marks only the chip tested on real hardware as hardware-verified", () => {
+    const verified = db.chips.filter((c) => c.support === "hardware-verified").map((c) => c.id);
+    expect(verified).toEqual(["MICROCHIP memory/24LC64"]);
+  });
+
+  it("marks the rest of the 24Cxx I2C EEPROM family as experimental and everything else as listed", () => {
     for (const chip of db.chips) {
+      if (chip.support === "hardware-verified") continue;
       const isI2cMemory = chip.type === "memory" && chip.protocolId === 0x01;
       expect(chip.support).toBe(isI2cMemory ? "experimental" : "listed");
     }

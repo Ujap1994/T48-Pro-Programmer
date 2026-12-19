@@ -91,3 +91,32 @@ without a Windows machine and is documented as such.
 not downloaded automatically; `node node_modules/electron/install.js` (or an
 `allowScripts` entry) is needed. `npm audit` reports findings only in
 development-only tooling (`--omit=dev`: 0).
+
+## Protocol and hardware verification (Task 8)
+
+**Finding 10 — what minipro sends for a 24LC64 read and write.**
+
+| Step | Transfers |
+|------|-----------|
+| Version request | `00 00 00 00 00` on `0x01`, 63-byte answer on `0x81` |
+| Begin transaction | 64-byte message built from the database entry (powers the chip), followed by one status poll |
+| Read | per 128-byte block: `0x0D` command, block on `0x82`, status poll |
+| Write | per 32-byte block: `0x0C` command on `0x01`, 32-byte payload on `0x02`, status poll |
+| End | `0x04` (no answer) |
+
+minipro additionally runs a short begin / status / end transaction before a
+write (its own chip-ID / adapter check) and a separate read transaction for
+verification. Neither is needed for the write itself.
+
+**Finding 11 — verified on the real device.** With `T48_HARDWARE=1` the app's
+own implementation was run against the test chip:
+
+- A read is byte-identical to the golden dump, and the bytes sent are identical to minipro's.
+- A write of a marker pattern sends exactly the transfers minipro sends (256 blocks, payloads included), verifies, and the original (blank) contents were restored and confirmed with an independent minipro read.
+
+Only the 24LC64 (DIP8) entry is therefore marked **hardware-verified**. Its
+package variants and the rest of the 24Cxx family stay *experimental*.
+
+**Finding 12 — over-current is read right after power-up.** The status poll that
+follows BEGIN_TRANSACTION is the first point at which the over-current flag
+exists; an over-current is handled by ending the transaction immediately.

@@ -48,6 +48,13 @@ const CHIP_TYPES: Readonly<Record<number, ChipType>> = {
 
 const PROTOCOL_I2C_24C = 0x01;
 
+/**
+ * Entries exercised on a real T48 with a real chip (see docs/hardware).
+ * Only the exact entry tested: other package variants of the same chip and the
+ * rest of the family stay "experimental" until they are tested too.
+ */
+const HARDWARE_VERIFIED = new Set(["MICROCHIP memory/24LC64"]);
+
 /** Families whose protocol is implemented. Raise a level only after it was earned. */
 function supportFor(row: { type: number; protocolId: number }): SupportLevel {
   if (CHIP_TYPES[row.type] === "memory" && row.protocolId === PROTOCOL_I2C_24C)
@@ -110,7 +117,9 @@ export function expandChips(file: ChipsFile): ChipEntry[] {
         pinMap: num("pinMap"),
         packageDetails: num("packageDetails"),
         config: (r[col.config] as string | null) ?? null,
-        support: supportFor({ type: num("type"), protocolId }),
+        support: HARDWARE_VERIFIED.has(base)
+          ? "hardware-verified"
+          : supportFor({ type: num("type"), protocolId }),
       });
     }
   }
