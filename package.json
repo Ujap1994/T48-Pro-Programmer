@@ -1,7 +1,7 @@
 {
   "name": "t48-pro-programmer",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Unofficial open-source programmer software for the XGecu T48",
   "license": "GPL-3.0-or-later",
   "type": "module",
@@ -23,6 +23,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",

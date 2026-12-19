@@ -1,0 +1,120 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macos-arm64, os: macos-latest, args: "--mac dmg zip --arm64" }
+          - { name: macos-x64, os: macos-15-intel, args: "--mac dmg zip --x64" }
+          - { name: windows-x64, os: windows-latest, args: "--win nsis portable --x64" }
+          - { name: windows-arm64, os: windows-11-arm, args: "--win nsis portable --arm64" }
+          - {
+              name: linux-x64,
+              os: ubuntu-latest,
+              args: "--linux AppImage deb rpm pacman tar.gz --x64",
+            }
+          - {
+              name: linux-arm64,
+              os: ubuntu-24.04-arm,
+              args: "--linux AppImage deb tar.gz --arm64",
+              system_fpm: "true",
+            }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Linux packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm libarchive-tools xvfb
+      - name: System fpm (needed for arm64 Linux packages)
+        if: matrix.system_fpm == 'true'
+        run: |
+          sudo apt-get install -y ruby ruby-dev build-essential
+          sudo gem install fpm --no-document
+          echo "USE_SYSTEM_FPM=true" >> "$GITHUB_ENV"
+      - run: npm ci
+      - name: Download the Electron binary (npm does not run its install script)
+        run: node node_modules/electron/install.js
+      - run: npm run build -w @t48/app
+      - name: Package
+        working-directory: packages/app
+        run: npx electron-builder --publish never ${{ matrix.args }}
+      - name: Smoke test the packaged app (simulator)
+        shell: bash
+        run: |
+          exe="$(tools/release/find-executable.sh)"
+          echo "packaged executable: $exe"
+          test -n "$exe"
+          export T48_PACKAGED_APP="$exe"
+          if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a npx playwright test packaged; else npx playwright test packaged; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            packages/app/release/T48-Pro-Programmer-*
+            !packages/app/release/**/*.blockmap
+
+  release:
+    name: Draft release
+    needs: [verify, build]
+    if: ${{ always() && needs.verify.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: dist-*
+          merge-multiple: true
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          test -n "$(ls -A dist)"
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          bash tools/release/notes.sh "$tag" > notes.md
+          pre=""
+          case "$tag" in *-*) pre="--prerelease" ;; esac
+          gh release create "$tag" dist/* --draft $pre --title "T48 Pro Programmer ${tag#v}" --notes-file notes.md \
+            || gh release upload "$tag" dist/* --clobber
+          {
+            echo "### Release assets"
+            ls -1 dist | sed 's/^/- /'
+            echo
+            echo "Build results: ${{ needs.build.result }}"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,19 +1,68 @@
 appId: org.t48pro.programmer
 productName: T48 Pro Programmer
 copyright: Copyright (C) 2026 The T48 Pro Programmer contributors
+electronVersion: 45.8.2
+npmRebuild: false
+publish: null
+
 directories:
   output: release
+  buildResources: build
+
 files:
   - out/**
   - package.json
+
+# The chip list is read from a plain file next to the app resources.
+extraResources:
+  - from: ../../data/chips.json
+    to: chips.json
+
 asar: true
 # Native USB bindings must live outside the asar archive to be loadable.
 asarUnpack:
   - "**/node_modules/@node-usb/**"
   - "**/*.node"
-electronVersion: 45.8.2
-npmRebuild: false
+
 mac:
   category: public.app-category.developer-tools
-  target:
-    - dir
+  # Ad-hoc signature only: there is no Apple developer certificate (see README for the first start).
+  identity: "-"
+  hardenedRuntime: false
+  target: [dmg, zip]
+  artifactName: T48-Pro-Programmer-${version}-macos-${arch}.${ext}
+
+dmg:
+  title: T48 Pro Programmer ${version}
+
+win:
+  target: [nsis, portable]
+  artifactName: T48-Pro-Programmer-${version}-windows-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: T48-Pro-Programmer-${version}-windows-${arch}-setup.${ext}
+
+portable:
+  artifactName: T48-Pro-Programmer-${version}-windows-${arch}-portable.${ext}
+
+linux:
+  category: Utility
+  executableName: t48-pro-programmer
+  maintainer: T48 Pro Programmer contributors
+  synopsis: Programmer software for the XGecu T48
+  description: Unofficial open-source programmer software for the XGecu T48 chip programmer.
+  target: [AppImage, deb, rpm, pacman, tar.gz]
+  artifactName: T48-Pro-Programmer-${version}-linux-${arch}.${ext}
+
+# The udev rule lets the logged-in user access the programmer without root.
+deb:
+  fpm:
+    - ../../packaging/linux/60-t48-programmer.rules=/usr/lib/udev/rules.d/60-t48-programmer.rules
+rpm:
+  fpm:
+    - ../../packaging/linux/60-t48-programmer.rules=/usr/lib/udev/rules.d/60-t48-programmer.rules
+pacman:
+  fpm:
+    - ../../packaging/linux/60-t48-programmer.rules=/usr/lib/udev/rules.d/60-t48-programmer.rules
