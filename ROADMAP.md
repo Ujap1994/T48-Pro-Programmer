@@ -80,7 +80,8 @@ verification tail here; most entries will start as *Experimental*.
 | 24Cxx I²C EEPROM | Phase 1 | Test chip available — verifiable now |
 | SPI / Microwire / parallel memories | Phase 2 | Community test reports for *Hardware-verified* |
 | Calculator, hex editor, diff, formats | Phase 1–3 | Nothing external |
-| Safety checks (contact/orientation/ID/OVC) | Phase 1 | Pin-map resolution from reference data |
+| Over-current check after power-up, chip-ID check, backup before write | Phase 1 | Nothing external |
+| Contact / orientation check | Phase 1 (*experimental*) | Measurements on the device; the original software's method is not documented openly |
 | RTC programming over adapter | Phase 6 | USB latency vs. bus timing (measured) |
 | MCU / PLD / NAND / eMMC | Phase 5 | Per-family reference data and test chips |
 | Programmer firmware update | **Not planned** | Brick risk |
@@ -97,6 +98,8 @@ green, so the first releases may contain fewer.
 | macOS | universal, arm64, x64: `.dmg` + `.zip` |
 | Linux | x64 and arm64: AppImage, deb, rpm, pacman, Snap, Flatpak, tar.gz |
 
-Notes: current Electron does not support Windows 7/8. macOS builds are unsigned
+Notes: Windows and Linux (Mint) are verified live on real hardware with the
+maintainer once the macOS version runs cleanly; until then those builds are
+*untested*. Linux packages ship udev rules. Current Electron does not support Windows 7/8. macOS builds are unsigned
 unless a signing identity is configured (the README explains how to open them).
 Windows may need a libusb-compatible driver.

@@ -104,12 +104,20 @@ docs/       Documentation, screenshots, design and plan documents.
 
 ## 6. Safety model
 
-1. **Before power-on:** read device status and firmware version; run the
-   over-current (OVC) check; only then set voltages.
-2. **Insertion / contact check:** using the chip's pin map from the database,
-   verify that contacts are made and that the chip sits at the expected ZIF
-   position and orientation. A failed check blocks the operation with a
-   plain-language explanation; it can be overridden only explicitly.
+1. **Power and over-current:** power is applied by the programmer when a
+   transaction begins; the over-current (OVC) status can only be read
+   afterwards. The app reads device status and firmware version first, begins
+   the transaction, reads the OVC flag **immediately** and ends the transaction
+   at once if it is set. The programmer's hardware current limit protects the
+   chip meanwhile. An optional empty-socket hardware self-test (Phase 4)
+   verifies the programmer's own over-current circuit.
+2. **Insertion / contact check (experimental):** minipro has no such test for
+   the T48 and the original software's method is not documented openly. The app
+   will probe contacts and orientation with the programmer's pin primitives,
+   designed from measurements, passive first. Until a check exists it is
+   reported as **skipped** and is never shown as passed. A failed check blocks
+   the operation with a plain-language explanation; it can be overridden only
+   explicitly.
 3. **Chip ID:** where a chip reports an ID, compare it with the selected
    device and warn on mismatch.
 4. **Backup before write:** a timestamped dump is stored automatically.

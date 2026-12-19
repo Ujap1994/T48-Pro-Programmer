@@ -17,11 +17,20 @@
 - UI in English and German, switchable at runtime, default = system language. README, docs, changelog, release notes: English only.
 - No personal data in the repo, logs, fixtures, screenshots or release assets (no names, e-mail addresses, local paths, device serial numbers). Commits use the noreply identity.
 - Never flash or modify programmer firmware. Never hold the USB interface concurrently with another program.
-- Over-current (OVC) check runs **before** VCC is switched on.
+- Over-current (OVC) status is read **immediately after** the transaction begins (it does not exist before power is applied) and the transaction ends at once if it is set. See *Amendments*.
 - Hardware tests are opt-in via `T48_HARDWARE=1`, never run in CI, and restore the chip's original contents.
 - Update check: GitHub Releases API, generic User-Agent, no identifiers; buttons **Cancel**, **Download**, **Skip this version**; never installs anything; disable-able in settings.
 - Reference material (`TL866-master/`, vendor device list) is never committed; only derived data is.
 - Raw device dumps and unreviewed traces stay in the git-ignored `local/` folder.
+
+## Amendments from Phase 0 findings (these supersede the task text below)
+
+1. **`Transport` takes an endpoint:** `write(endpoint, data, timeoutMs?)`, `read(endpoint, length, timeoutMs?)`; endpoints are full USB addresses (`0x01`, `0x81`, `0x82`). Done in Task 4.
+2. **`usb` is v3.x (Rust/nusb), not libusb.** Verified on the device (plain Node, Electron, packaged app). Error strings are recorded in `docs/hardware/phase0-findings.md`.
+3. **Task 5 became `decodePackage()` / `packageLabel()`** (`packages/core/src/chips/package.ts`, `PackageInfo`) instead of `resolvePins()`: the database carries no ZIF placement. Every mention of `resolvePins` below means `decodePackage`; ZIF placement is a separate, explicit table `data/placement.json` (entries `unverified` until confirmed). `buildInsertionSvg` (Task 13) takes `{ label: string; pinCount: number; placement?: Placement }`.
+4. **OVC is read after power-up**, not before (Tasks 8 and 9). `ovcStatus()` is called right after `beginTransaction`; `OvercurrentError` ends the transaction.
+5. **Contact / orientation checks are experimental.** minipro has no T48 equivalent. Until a measured design exists, `preflight` reports `contacts` and `orientation` as `skipped`, never `pass` (Task 9). The simulator's `openPins` / `reversed` faults are used only once such a probe exists. Needs possible help from the maintainer (captures with the original software, or empty-socket captures).
+6. **Windows and Linux Mint are verified live with the maintainer** after the macOS version is clean; until then they are untested.
 
 ## Review Focus
 
