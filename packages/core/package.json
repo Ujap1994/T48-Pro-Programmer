@@ -1,0 +1,14 @@
+{
+  "name": "@t48/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "T48 protocol, chip database, operations and simulator",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}
