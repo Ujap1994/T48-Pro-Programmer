@@ -1,0 +1,19 @@
+T48 Pro Programmer
+Copyright (C) 2026 The T48 Pro Programmer contributors
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See the LICENSE file.
+
+Third-party notices
+-------------------
+Minipro (https://gitlab.com/DavidGriffith/minipro)
+  Protocol knowledge for the XGecu T48 and the chip database
+  (infoic.xml) in this project are derived from minipro, which is licensed
+  under the GNU General Public License, version 3 or (at your option) any
+  later version. Thank you to the minipro authors and contributors.
+
+This project is unofficial and is not affiliated with, endorsed by, or
+sponsored by the hardware vendor. Product names are used for compatibility
+identification only.
