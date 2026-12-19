@@ -41,3 +41,16 @@ never committed. Committed fixtures are synthetic or sanitized.
 writing `0xFF` everywhere, which is exactly what the golden dump contains.
 Write tests must still use a marker pattern and verify before restoring, so
 that a successful write is distinguishable from an unchanged blank chip.
+
+## USB trace (Task 2)
+
+**Finding 4 — tracing needs newer minipro sources.** The 0.7.4 release has no
+USB trace code; the `DEBUG_USB` switch exists in the git `main` branch
+(revision `3e2f491`, 2026-09-21), which also works with firmware `0x123`
+(it only warns "Firmware is out of date", expecting `0x127`).
+
+**Finding 5 — the recorded read is deterministic.** A full read of the
+24LC64 is 197 USB transfers; two independent captures have the same length and
+reproduce the golden dump byte for byte. The version response contains the
+device code and serial number, so traces are sanitized before they are
+committed (see `tools/trace/format.md`).
