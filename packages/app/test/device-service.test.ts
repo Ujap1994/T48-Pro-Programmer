@@ -1,0 +1,152 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  DeviceNotFoundError,
+  SimulatorTransport,
+  createChipDatabase,
+  type SimulatorOptions,
+  type Transport,
+} from "@t48/core";
+import { readChipsFile } from "@t48/core/chips-file";
+import { DeviceService, JobBusyError } from "../src/main/device-service";
+import type { JobEvent } from "../src/shared/api";
+
+const db = createChipDatabase(
+  readChipsFile(fileURLToPath(new URL("../../../data/chips.json", import.meta.url))),
+);
+const LC64 = "MICROCHIP memory/24LC64";
+const marker = Uint8Array.from({ length: 8192 }, (_, i) => (i * 31 + 7) & 0xff);
+
+let dir: string;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "t48-service-"));
+});
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true });
+});
+
+function service(options: SimulatorOptions = {}, transport?: () => Transport) {
+  const sim = new SimulatorTransport(options);
+  return {
+    sim,
+    service: new DeviceService({
+      createTransport: transport ?? (() => sim),
+      chips: db,
+      backupDir: () => dir,
+      now: () => new Date(2026, 11, 19, 14, 5, 9),
+    }),
+  };
+}
+
+describe("DeviceService.probe", () => {
+  it("reports a connected T48", async () => {
+    const state = await service().service.probe();
+    expect(state).toMatchObject({ connected: true, info: { model: "T48" } });
+  });
+
+  it("explains why there is no connection (busy, not found)", async () => {
+    expect((await service({ faults: { busy: true } }).service.probe()).error?.code).toBe(
+      "DEVICE_BUSY",
+    );
+    const missing = service({}, () => ({
+      open: () => Promise.reject(new DeviceNotFoundError("none")),
+      close: async () => {},
+      write: async () => {},
+      read: async () => new Uint8Array(),
+    }));
+    expect(await missing.service.probe()).toMatchObject({
+      connected: false,
+      error: { code: "DEVICE_NOT_FOUND" },
+    });
+  });
+});
+
+describe("DeviceService.runJob", () => {
+  it("reads a chip and reports monotonic progress up to the chip size", async () => {
+    const { service: s } = service({ contents: marker });
+    const events: JobEvent[] = [];
+    const outcome = await s.runJob({ kind: "read", chipId: LC64 }, (e) => events.push(e));
+    expect(outcome).toMatchObject({ ok: true, result: { kind: "read" } });
+    expect(outcome.ok && outcome.result.kind === "read" && outcome.result.data.length).toBe(8192);
+    const progress = events
+      .filter((e) => e.type === "progress")
+      .map((e) => (e as { done: number }).done);
+    expect(progress.at(-1)).toBe(8192);
+    expect(progress.every((d, i) => i === 0 || d >= progress[i - 1]!)).toBe(true);
+    expect(events[0]).toEqual({ type: "started", kind: "read", chipId: LC64 });
+    expect(s.busy).toBe(false);
+  });
+
+  it("writes with an automatic backup and passes through the phases in order", async () => {
+    const { service: s, sim } = service();
+    const phases: string[] = [];
+    const outcome = await s.runJob({ kind: "write", chipId: LC64, data: marker }, (e) => {
+      if (e.type === "phase") phases.push(e.phase);
+    });
+    expect(phases).toEqual(["preflight", "backup", "write", "verify"]);
+    expect(outcome).toMatchObject({
+      ok: true,
+      result: { kind: "write", backupFileName: "24LC64_20261219-140509.bin" },
+    });
+    expect(Buffer.from(sim.contents()).equals(Buffer.from(marker))).toBe(true);
+  });
+
+  it("reports a verify mismatch as a result, not as a failure", async () => {
+    const { service: s } = service({ contents: marker });
+    const other = Uint8Array.from(marker);
+    other[7] = (other[7] ?? 0) ^ 0xff;
+    expect(await s.runJob({ kind: "verify", chipId: LC64, data: other }, () => {})).toMatchObject({
+      ok: true,
+      result: { kind: "verify", ok: false, firstMismatch: 7 },
+    });
+  });
+
+  it("allows only one job at a time", async () => {
+    const { service: s } = service();
+    const first = s.runJob({ kind: "read", chipId: LC64 }, () => {});
+    expect(s.busy).toBe(true);
+    await expect(s.runJob({ kind: "read", chipId: LC64 }, () => {})).rejects.toBeInstanceOf(
+      JobBusyError,
+    );
+    await first;
+    expect(s.busy).toBe(false);
+  });
+
+  it("cancels cleanly and stays usable afterwards", async () => {
+    const { service: s, sim } = service();
+    const outcome = await s.runJob({ kind: "read", chipId: LC64 }, (e) => {
+      if (e.type === "progress" && e.done >= 256) s.cancel();
+    });
+    expect(outcome).toMatchObject({ ok: false, failure: { code: "ABORTED" } });
+    expect(sim.powered).toBe(false);
+    expect((await s.runJob({ kind: "read", chipId: LC64 }, () => {})).ok).toBe(true);
+  });
+
+  it("turns device problems into failures with stable codes", async () => {
+    const oc = await service({ faults: { overcurrent: true } }).service.runJob(
+      { kind: "read", chipId: LC64 },
+      () => {},
+    );
+    expect(oc).toMatchObject({ ok: false, failure: { code: "OVERCURRENT" } });
+    const busy = await service({ faults: { busy: true } }).service.runJob(
+      { kind: "read", chipId: LC64 },
+      () => {},
+    );
+    expect(busy).toMatchObject({ ok: false, failure: { code: "DEVICE_BUSY" } });
+  });
+
+  it("rejects an unknown chip and data of the wrong size", async () => {
+    const { service: s, sim } = service();
+    expect(await s.runJob({ kind: "read", chipId: "Nobody/NOCHIP" }, () => {})).toMatchObject({
+      ok: false,
+      failure: { code: "UNKNOWN_CHIP" },
+    });
+    expect(
+      await s.runJob({ kind: "write", chipId: LC64, data: new Uint8Array(100) }, () => {}),
+    ).toMatchObject({ ok: false, failure: { code: "INVALID_DATA" } });
+    expect(sim.contents().every((b) => b === 0xff)).toBe(true);
+  });
+});

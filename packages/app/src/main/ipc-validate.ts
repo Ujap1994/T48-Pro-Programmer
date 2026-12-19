@@ -1,0 +1,37 @@
+import type { JobSpec } from "../shared/api";
+
+const MAX_CHIP_ID = 200;
+const MAX_DATA_BYTES = 64 * 1024 * 1024;
+const RELEASE_PREFIX = "https://github.com/";
+
+export type Validation = { ok: true; spec: JobSpec } | { ok: false; message: string };
+
+const bad = (message: string): Validation => ({ ok: false, message });
+
+/** Checks a job request coming from the renderer and copies only the known fields. */
+export function validateJobSpec(raw: unknown): Validation {
+  if (typeof raw !== "object" || raw === null) return bad("The request is not an object.");
+  const r = raw as Record<string, unknown>;
+  if (r.kind !== "read" && r.kind !== "write" && r.kind !== "verify")
+    return bad("Unknown job kind.");
+  if (typeof r.chipId !== "string" || r.chipId.length === 0 || r.chipId.length > MAX_CHIP_ID) {
+    return bad("Invalid chip id.");
+  }
+  if (r.kind === "read") return { ok: true, spec: { kind: "read", chipId: r.chipId } };
+  if (!(r.data instanceof Uint8Array)) return bad("The data must be a byte array.");
+  if (r.data.length > MAX_DATA_BYTES) return bad("The data is too large.");
+  if (r.kind === "verify")
+    return { ok: true, spec: { kind: "verify", chipId: r.chipId, data: r.data } };
+  if (r.force !== undefined && typeof r.force !== "boolean") return bad("Invalid force flag.");
+  return { ok: true, spec: { kind: "write", chipId: r.chipId, data: r.data, force: r.force } };
+}
+
+/** Only https pages on github.com may be opened for the download. */
+export function isDownloadUrl(url: unknown): boolean {
+  if (typeof url !== "string" || !url.startsWith(RELEASE_PREFIX)) return false;
+  try {
+    return new URL(url).hostname === "github.com";
+  } catch {
+    return false;
+  }
+}

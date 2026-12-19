@@ -3,18 +3,10 @@ import { readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
-  DeviceAccessError,
-  DeviceBusyError,
-  DeviceLostError,
   DeviceNotFoundError,
   InvalidDataError,
-  JobAbortedError,
-  OvercurrentError,
-  PreflightFailedError,
+  describeFailure,
   T48Device,
-  TransportError,
-  UnsupportedChipError,
-  VerifyError,
   checkWriteSize,
   createChipDatabase,
   preflight,
@@ -97,23 +89,25 @@ interface Failure {
   extra?: Record<string, unknown>;
 }
 
+const EXIT_CODES: Readonly<Record<string, number>> = {
+  USAGE: 2,
+  INVALID_DATA: 2,
+  UNSUPPORTED_CHIP: 2,
+  DEVICE_NOT_FOUND: 3,
+  DEVICE_BUSY: 3,
+  DEVICE_ACCESS: 3,
+  DEVICE_LOST: 3,
+  TRANSPORT: 3,
+  PREFLIGHT_FAILED: 4,
+  VERIFY_FAILED: 5,
+  OVERCURRENT: 6,
+  ABORTED: 130,
+};
+
 function toFailure(error: unknown): Failure {
-  const message = error instanceof Error ? error.message : String(error);
-  if (error instanceof UsageError) return { code: "USAGE", exit: 2, message };
-  if (error instanceof InvalidDataError) return { code: "INVALID_DATA", exit: 2, message };
-  if (error instanceof UnsupportedChipError) return { code: "UNSUPPORTED_CHIP", exit: 2, message };
-  if (error instanceof DeviceNotFoundError) return { code: "DEVICE_NOT_FOUND", exit: 3, message };
-  if (error instanceof DeviceBusyError) return { code: "DEVICE_BUSY", exit: 3, message };
-  if (error instanceof DeviceAccessError) return { code: "DEVICE_ACCESS", exit: 3, message };
-  if (error instanceof DeviceLostError) return { code: "DEVICE_LOST", exit: 3, message };
-  if (error instanceof TransportError) return { code: "TRANSPORT", exit: 3, message };
-  if (error instanceof PreflightFailedError)
-    return { code: "PREFLIGHT_FAILED", exit: 4, message, extra: { preflight: error.report } };
-  if (error instanceof VerifyError)
-    return { code: "VERIFY_FAILED", exit: 5, message, extra: { address: error.address } };
-  if (error instanceof OvercurrentError) return { code: "OVERCURRENT", exit: 6, message };
-  if (error instanceof JobAbortedError) return { code: "ABORTED", exit: 130, message };
-  return { code: "ERROR", exit: 1, message };
+  if (error instanceof UsageError) return { code: "USAGE", exit: 2, message: error.message };
+  const failure = describeFailure(error);
+  return { ...failure, exit: EXIT_CODES[failure.code] ?? 1 };
 }
 
 export async function run(argv: string[], io: CliIo, deps: CliDeps): Promise<number> {

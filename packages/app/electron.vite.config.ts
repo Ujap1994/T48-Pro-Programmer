@@ -7,4 +7,7 @@ export default defineConfig({
       externalizeDeps: { exclude: ["@t48/core"] },
     },
   },
+  preload: {
+    build: { externalizeDeps: false },
+  },
 });

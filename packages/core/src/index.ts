@@ -60,3 +60,5 @@ export { safeWrite, type SafeWriteOptions, type SafeWriteResult } from "./safety
 export type { JobPhase, VerifyResult } from "./t48/ops-i2c";
 
 export { SimulatorTransport, type SimulatorOptions } from "./simulator/simulator";
+
+export { describeFailure, type Failure } from "./failure";

@@ -1,34 +1,258 @@
-/**
- * Phase 0 gate harness. Replaced by the real main process in plan Task 12.
- *
- * With T48_SMOKE=1 it opens and releases the programmer once (no commands are
- * sent), prints one JSON line and exits. This proves that the native USB
- * module loads and can claim the device inside Electron, both when started
- * from source and from a packaged app.
- */
-import { app } from "electron";
-import { DeviceBusyError, DeviceNotFoundError, UsbTransport } from "@t48/core";
+import { readFile, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { BrowserWindow, Menu, app, dialog, ipcMain, session, shell } from "electron";
+import {
+  SimulatorTransport,
+  UsbTransport,
+  createChipDatabase,
+  type ChipFilter,
+  type Transport,
+} from "@t48/core";
+import { readChipsFile } from "@t48/core/chips-file";
 import { nodeUsbBackend } from "@t48/core/usb-node";
+import { CH } from "../shared/channels";
+import type { AppSettings, JobEvent } from "../shared/api";
+import { closeDecision } from "./close-policy";
+import { DeviceService, JobBusyError } from "./device-service";
+import { dialogText, type Locale } from "./dialog-text";
+import { isDownloadUrl, validateJobSpec } from "./ipc-validate";
+import { SettingsStore } from "./settings";
+import { smoke } from "./smoke";
+import { checkForUpdate, releaseFetcher } from "./update-check";
 
-async function smoke(): Promise<number> {
-  const transport = new UsbTransport(nodeUsbBackend);
-  try {
-    await transport.open();
-    await transport.close();
-    console.log(JSON.stringify({ smoke: "ok", electron: process.versions.electron }));
-    return 0;
-  } catch (error) {
-    const name = error instanceof Error ? error.name : "Unknown";
-    const message = error instanceof Error ? error.message : String(error);
-    console.log(JSON.stringify({ smoke: "error", kind: name, message }));
-    return error instanceof DeviceBusyError || error instanceof DeviceNotFoundError ? 3 : 1;
-  }
+const SIMULATOR = process.env.T48_SIMULATOR === "1" || process.argv.includes("--simulator");
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_SEARCH_RESULTS = 200;
+
+let window: BrowserWindow | undefined;
+let closing = false;
+
+function locale(settings: AppSettings): Locale {
+  if (settings.language !== "auto") return settings.language;
+  return app.getLocale().toLowerCase().startsWith("de") ? "de" : "en";
 }
 
-void app.whenReady().then(async () => {
+function chipsPath(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, "chips.json")
+    : join(app.getAppPath(), "..", "..", "data", "chips.json");
+}
+
+async function start(): Promise<void> {
   if (process.env.T48_SMOKE === "1") {
+    await app.whenReady();
     app.exit(await smoke());
-  } else {
-    app.quit();
+    return;
   }
-});
+  if (!app.requestSingleInstanceLock()) {
+    app.quit();
+    return;
+  }
+  app.on("second-instance", () => {
+    if (window?.isMinimized()) window.restore();
+    window?.focus();
+  });
+  // Closing the last window quits the app on every platform (also macOS).
+  app.on("window-all-closed", () => app.quit());
+
+  await app.whenReady();
+  const settings = new SettingsStore(join(app.getPath("userData"), "settings.json"));
+  await settings.load();
+  const chips = createChipDatabase(readChipsFile(chipsPath()));
+  const simulator = SIMULATOR ? new SimulatorTransport() : undefined;
+  const service = new DeviceService({
+    createTransport: (): Transport => simulator ?? new UsbTransport(nodeUsbBackend),
+    chips,
+    backupDir: () =>
+      settings.get().backupDir ?? join(app.getPath("documents"), "T48 Pro Programmer", "Backups"),
+  });
+
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
+    callback(false),
+  );
+  Menu.setApplicationMenu(buildMenu());
+  registerIpc(service, settings, chips);
+  window = createWindow();
+
+  const requestClose = async (): Promise<void> => {
+    if (closing) return;
+    const state = { busy: service.busy };
+    let decision = closeDecision(state);
+    if (decision === "ask") {
+      const t = dialogText(locale(settings.get()));
+      const { response } = await dialog.showMessageBox(window!, {
+        type: "warning",
+        message: t.busyTitle,
+        detail: t.busyDetail,
+        buttons: [t.cancelJob, t.keepOpen],
+        defaultId: 1,
+        cancelId: 1,
+      });
+      decision = closeDecision({ ...state, confirmed: response === 0 });
+    }
+    if (decision === "stay") return;
+    if (decision === "cancel-and-close") {
+      service.cancel();
+      for (let i = 0; i < 100 && service.busy; i++) await new Promise((r) => setTimeout(r, 50));
+    }
+    closing = true;
+    window?.destroy();
+  };
+  window.on("close", (event) => {
+    if (closing) return;
+    event.preventDefault();
+    void requestClose();
+  });
+  app.on("before-quit", (event) => {
+    if (closing) return;
+    event.preventDefault();
+    void requestClose();
+  });
+
+  window.webContents.once("did-finish-load", () => void maybeCheckForUpdate(settings));
+}
+
+function createWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 1240,
+    height: 800,
+    minWidth: 980,
+    minHeight: 640,
+    title: "T48 Pro Programmer",
+    show: false,
+    backgroundColor: "#0f1318",
+    webPreferences: {
+      preload: join(__dirname, "../preload/index.js"),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      webSecurity: true,
+    },
+  });
+  win.once("ready-to-show", () => win.show());
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (event) => event.preventDefault());
+  if (process.env.ELECTRON_RENDERER_URL) void win.loadURL(process.env.ELECTRON_RENDERER_URL);
+  else void win.loadFile(join(__dirname, "../renderer/index.html"));
+  return win;
+}
+
+function buildMenu(): Menu {
+  const dev = !app.isPackaged;
+  return Menu.buildFromTemplate([
+    ...(process.platform === "darwin" ? [{ role: "appMenu" as const }] : []),
+    { role: "editMenu" as const },
+    {
+      label: "View",
+      submenu: [
+        { role: "resetZoom" as const },
+        { role: "zoomIn" as const },
+        { role: "zoomOut" as const },
+        { role: "togglefullscreen" as const },
+        ...(dev ? [{ role: "toggleDevTools" as const }] : []),
+      ],
+    },
+    { role: "windowMenu" as const },
+  ]);
+}
+
+function registerIpc(
+  service: DeviceService,
+  settings: SettingsStore,
+  chips: ReturnType<typeof createChipDatabase>,
+): void {
+  const send = (channel: string, payload: unknown): void => {
+    if (window && !window.isDestroyed()) window.webContents.send(channel, payload);
+  };
+  ipcMain.handle(CH.deviceStatus, () => service.probe());
+  ipcMain.handle(CH.chipsSearch, (_e, query: unknown, filter: unknown) => {
+    const hits = chips.search(
+      typeof query === "string" ? query.slice(0, 200) : "",
+      sanitizeFilter(filter),
+    );
+    return { total: hits.length, chips: hits.slice(0, MAX_SEARCH_RESULTS) };
+  });
+  ipcMain.handle(CH.chipsFacets, () => ({
+    manufacturers: chips.manufacturers(),
+    packages: chips.packages(),
+  }));
+  ipcMain.handle(CH.jobRun, async (_e, raw: unknown) => {
+    const checked = validateJobSpec(raw);
+    if (!checked.ok)
+      return { ok: false, failure: { code: "INVALID_REQUEST", message: checked.message } };
+    try {
+      return await service.runJob(checked.spec, (event: JobEvent) => send(CH.jobEvent, event));
+    } catch (error) {
+      if (error instanceof JobBusyError)
+        return { ok: false, failure: { code: "JOB_BUSY", message: error.message } };
+      throw error;
+    }
+  });
+  ipcMain.handle(CH.jobCancel, () => service.cancel());
+  ipcMain.handle(CH.filesOpen, async () => {
+    const picked = await dialog.showOpenDialog(window!, { properties: ["openFile"] });
+    const file = picked.filePaths[0];
+    if (picked.canceled || !file) return null;
+    return { name: basename(file), data: new Uint8Array(await readFile(file)) };
+  });
+  ipcMain.handle(CH.filesSave, async (_e, suggestedName: unknown, data: unknown) => {
+    if (typeof suggestedName !== "string" || !(data instanceof Uint8Array)) return null;
+    const picked = await dialog.showSaveDialog(window!, { defaultPath: basename(suggestedName) });
+    if (picked.canceled || !picked.filePath) return null;
+    await writeFile(picked.filePath, data);
+    return basename(picked.filePath);
+  });
+  ipcMain.handle(CH.settingsGet, () => settings.get());
+  ipcMain.handle(CH.settingsSet, (_e, patch: unknown) =>
+    settings.update(
+      typeof patch === "object" && patch !== null ? (patch as Partial<AppSettings>) : {},
+    ),
+  );
+  ipcMain.handle(CH.updateCheck, () =>
+    checkForUpdate(
+      app.getVersion(),
+      releaseFetcher(app.getVersion()),
+      settings.get().skippedVersions,
+    ),
+  );
+  ipcMain.handle(CH.updateSkip, (_e, version: unknown) =>
+    typeof version === "string" ? settings.skipVersion(version) : undefined,
+  );
+  ipcMain.handle(CH.updateOpen, async (_e, url: unknown) => {
+    if (isDownloadUrl(url)) await shell.openExternal(url as string);
+  });
+  ipcMain.handle(CH.appInfo, () => ({
+    version: app.getVersion(),
+    simulator: SIMULATOR,
+    locale: app.getLocale(),
+    platform: process.platform,
+  }));
+}
+
+function sanitizeFilter(raw: unknown): ChipFilter {
+  if (typeof raw !== "object" || raw === null) return {};
+  const r = raw as Record<string, unknown>;
+  const text = (v: unknown): string | undefined =>
+    typeof v === "string" && v.length < 200 ? v : undefined;
+  return {
+    manufacturer: text(r.manufacturer),
+    type: text(r.type) as ChipFilter["type"],
+    package: text(r.package),
+    support: text(r.support) as ChipFilter["support"],
+  };
+}
+
+async function maybeCheckForUpdate(settings: SettingsStore): Promise<void> {
+  const current = settings.get();
+  if (!current.updateCheck) return;
+  if (current.lastUpdateCheck !== null && Date.now() - current.lastUpdateCheck < DAY_MS) return;
+  await settings.update({ lastUpdateCheck: Date.now() });
+  const info = await checkForUpdate(
+    app.getVersion(),
+    releaseFetcher(app.getVersion()),
+    current.skippedVersions,
+  );
+  if (info && window && !window.isDestroyed()) window.webContents.send(CH.updateAvailable, info);
+}
+
+void start();
