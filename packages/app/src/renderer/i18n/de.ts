@@ -57,7 +57,8 @@ export const de: Record<keyof typeof en, string> = {
   "insertion.adapter": "Benötigt einen Adapter oder den ISP-Anschluss",
   "insertion.unverified":
     "Platzierung nicht verifiziert. Vergleiche mit den Markierungen auf deinem Programmer.",
-  "insertion.note": "Hebel öffnen, Chip mit Pin 1 am markierten Ende einlegen, Hebel schließen.",
+  "insertion.note":
+    "Hebel öffnen, den Chip am unteren Ende des Sockels (vom Hebel weg) einlegen, Kerbe und Pin 1 an diesem Ende, dann den Hebel schließen. Das entspricht dem IC-Symbol, das neben dem Sockel aufgedruckt ist.",
   "actions.title": "Aktionen",
   "actions.read": "Chip lesen",
   "actions.write": "Datei auf Chip schreiben",

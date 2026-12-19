@@ -40,8 +40,10 @@ manufacturer, or the one your chip's markings match. In the command line the ful
 
 ## 3. Inserting the chip
 
-The **How to insert the chip** graphic on the right shows the ZIF socket, the lever, and the chip
-with **pin 1** marked. Open the lever, insert the chip with pin 1 at the marked end, close the lever.
+The **How to insert the chip** graphic on the right shows the ZIF socket, the lever, and the chip with
+**pin 1** marked. Open the lever and insert the chip at the **lower end of the socket**, away from the
+lever, with the **notch and pin 1 at that end** (pin 1 is the bottom right pin). Then close the lever.
+This is the same convention as the IC symbol printed next to the socket on the programmer.
 
 - **DIP chips** go straight into the socket.
 - **Surface-mount chips** (SOIC, TSSOP, ...) need an adapter or the ISP connector. The graphic
@@ -49,9 +51,9 @@ with **pin 1** marked. Open the lever, insert the chip with pin 1 at the marked 
 
 ![Surface-mount packages need an adapter](img/08-adapter-package.png)
 
-> The exact socket placement has **not been confirmed on hardware for every package yet**. Until it
-> is, the graphic shows an amber note *"Placement not verified"*. Always compare it with the
-> markings printed on your programmer.
+> The placement is confirmed on the real programmer for **DIP8** chips. For other packages the graphic
+> uses the same rule but shows an amber note *"Placement not verified"* until it is confirmed. Always
+> compare it with the markings printed on your programmer.
 
 ## 4. Reading a chip
 

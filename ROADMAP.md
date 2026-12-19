@@ -81,6 +81,7 @@ verification tail here; most entries will start as *Experimental*.
 | SPI / Microwire / parallel memories | Phase 2 | Community test reports for *Hardware-verified* |
 | Calculator, hex editor, diff, formats | Phase 1–3 | Nothing external |
 | Over-current check after power-up, chip-ID check, backup before write | Phase 1 | Nothing external |
+| Insertion graphics | DIP8 confirmed on hardware; other packages follow in Phase 2 with their chip families | A photo or test per package |
 | Contact / orientation check | Phase 1 (*experimental*) | Measurements on the device; the original software's method is not documented openly |
 | RTC programming over adapter | Phase 6 | USB latency vs. bus timing (measured) |
 | MCU / PLD / NAND / eMMC | Phase 5 | Per-family reference data and test chips |

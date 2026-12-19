@@ -38,7 +38,8 @@ Until a measured and verified check exists:
 
 - the app reports these checks as **Not checked**, and never as passed;
 - the confirmation dialog before a write repeats this;
-- **you** must compare the insertion graphic with your socket and check pin 1.
+- **you** must compare the insertion graphic with your socket and check pin 1. The graphic is confirmed
+  on the real programmer for DIP8 chips; for other packages it says *Placement not verified*.
 
 ### Why over-current is checked after power-up
 

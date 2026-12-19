@@ -5,8 +5,12 @@ import { decodePackage } from "@t48/core/chips-package";
 import { SupportBadge } from "./ChipPicker";
 import type { ChipEntry } from "../../shared/api";
 
-/** Packages whose socket placement has been confirmed on real hardware (none yet). */
-const PLACEMENT_VERIFIED = new Set<string>();
+/**
+ * Packages whose socket placement was confirmed on the real programmer. DIP8: photo of a 24LC64 in the
+ * socket, matching the IC symbol printed on the device. Other packages follow the same rule but are
+ * not confirmed yet.
+ */
+const PLACEMENT_VERIFIED = new Set<string>(["DIP8"]);
 
 export function ChipDetail({ chip }: { chip: ChipEntry | undefined }) {
   const t = useT();

@@ -120,3 +120,19 @@ package variants and the rest of the 24Cxx family stay *experimental*.
 **Finding 12 — over-current is read right after power-up.** The status poll that
 follows BEGIN_TRANSACTION is the first point at which the over-current flag
 exists; an over-current is handled by ending the transaction immediately.
+
+## Chip placement in the ZIF socket (maintainer's photo)
+
+**Finding 13 — how a DIP chip sits in the T48 socket.** A photo of the test chip (24LC64, DIP8) in the
+socket, together with the IC symbol printed next to the socket, shows:
+
+- The chip sits at the **lower end** of the 48-pin socket, away from the lever, occupying the last four
+  rows.
+- The **notch and the pin 1 dot are at the lower end**; pin 1 is the bottom right pin. Pins 1 to 4 run up
+  the right column, pins 5 to 8 down the left column.
+- The printed IC symbol (arrow pointing down, notch at the bottom, dot at the bottom right) shows the
+  same convention.
+
+The insertion graphic follows this and marks **DIP8** as verified. Other packages use the same rule but
+stay *not verified* until they are confirmed on the device. The photo itself is not part of the
+repository.

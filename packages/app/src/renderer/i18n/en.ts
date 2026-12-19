@@ -59,7 +59,7 @@ export const en = {
   "insertion.adapter": "Needs an adapter or the ISP connector",
   "insertion.unverified": "Placement not verified. Compare with the markings on your programmer.",
   "insertion.note":
-    "Open the lever, insert the chip with pin 1 at the marked end, close the lever.",
+    "Open the lever, insert the chip at the lower end of the socket (away from the lever) with the notch and pin 1 at that end, then close the lever. This matches the IC symbol printed next to the socket.",
 
   "actions.title": "Actions",
   "actions.read": "Read chip",

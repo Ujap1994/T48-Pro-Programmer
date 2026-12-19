@@ -1,7 +1,8 @@
 /**
  * Pure SVG builder for the "how to insert the chip" graphic. The T48's ZIF
  * socket has 48 pin positions (2 x 24). Direct (DIP) chips are drawn aligned to
- * the lower end of the socket with pin 1 at the top left; surface-mount
+ * the lower end of the socket, away from the lever, with the notch and pin 1 at
+ * that lower end (pin 1 bottom right); surface-mount
  * packages need an adapter and get an explanation instead.
  */
 
@@ -95,15 +96,18 @@ export function buildInsertionSvg(input: InsertionInput, labels: InsertionLabels
     );
   }
 
+  // Like the real socket (confirmed with a photo and the IC symbol printed on the programmer): the
+  // notch and pin 1 are at the lower end. Pins 1..n run up the right column, n+1..2n down the left.
   const pinMarks: string[] = [];
   for (let n = 1; n <= pins; n++) {
-    const left = n <= perSide;
-    const row = left ? n - 1 : pins - n;
-    const x = left ? colLeft - 6 : colRight - 6;
+    const right = n <= perSide;
+    const row = right ? perSide - n : n - perSide - 1;
+    const x = right ? colRight - 6 : colLeft - 6;
     pinMarks.push(
       `<rect data-pin="${n}" x="${x}" y="${rowY(row) - 3}" width="12" height="6" rx="1.5" class="pin${n === 1 ? " pin1" : ""}"/>`,
     );
   }
+  const bodyBottom = bodyTop + bodyHeight;
 
   const warn = input.verified
     ? ""
@@ -118,10 +122,10 @@ export function buildInsertionSvg(input: InsertionInput, labels: InsertionLabels
     `<text x="180" y="33" text-anchor="middle" class="lever-text">${escapeXml(labels.lever)}</text>` +
     holes.join("") +
     `<rect x="${colLeft + 10}" y="${bodyTop}" width="${colRight - colLeft - 20}" height="${bodyHeight}" rx="3" class="chip"/>` +
-    `<path d="M ${colLeft + 45} ${bodyTop} a 10 10 0 0 0 20 0" class="notch"/>` +
+    `<path d="M ${colLeft + 45} ${bodyBottom} a 10 10 0 0 1 20 0" class="notch"/>` +
     pinMarks.join("") +
-    `<circle data-pin1="true" cx="${colLeft + 20}" cy="${bodyTop + 12}" r="3.2" class="pin1-dot"/>` +
-    `<text x="${colLeft - 22}" y="${rowY(0) + 3.5}" text-anchor="end" class="pin1-label">${escapeXml(labels.pin1)}</text>` +
+    `<circle data-pin1="true" cx="${colRight - 20}" cy="${bodyBottom - 12}" r="3.2" class="pin1-dot"/>` +
+    `<text x="${colRight + 22}" y="${rowY(perSide - 1) + 3.5}" text-anchor="start" class="pin1-label">${escapeXml(labels.pin1)}</text>` +
     `<text x="180" y="${bodyTop + bodyHeight / 2 + 4}" text-anchor="middle" class="chip-name">${shortName}</text>` +
     warn +
     `</svg>`

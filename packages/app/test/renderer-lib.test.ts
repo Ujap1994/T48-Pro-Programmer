@@ -58,6 +58,36 @@ describe("insertion graphic", () => {
     expect(svg).not.toContain("unverified");
   });
 
+  it("places a DIP like the real socket (photo of a 24LC64): lower end, notch and pin 1 at the lower end, pin 1 in the right column", () => {
+    const svg = buildInsertionSvg(
+      { label: "DIP8", pinCount: 8, chipName: "24LC64", verified: true },
+      labels,
+    );
+    const pin = (n: number) => {
+      const m = new RegExp(`<rect data-pin="${n}" x="([\\d.]+)" y="([\\d.]+)"`).exec(svg)!;
+      return { x: Number(m[1]), y: Number(m[2]) };
+    };
+    // Pins 1-4 run up the right column, pins 5-8 down the left column.
+    expect(pin(2).x).toBe(pin(1).x);
+    expect(pin(4).x).toBe(pin(1).x);
+    expect(pin(1).y).toBeGreaterThan(pin(2).y);
+    expect(pin(3).y).toBeGreaterThan(pin(4).y);
+    expect(pin(5).x).toBeLessThan(pin(1).x);
+    expect(pin(5).y).toBeLessThan(pin(6).y);
+    expect(pin(8).y).toBe(pin(1).y); // pin 8 sits opposite pin 1
+    // The notch is on the lower edge of the body and the pin 1 dot in its lower right part.
+    const body =
+      /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="3" class="chip"\/>/.exec(
+        svg,
+      )!;
+    const [bx, by, bw, bh] = [1, 2, 3, 4].map((i) => Number(body[i]));
+    const notch = /<path d="M ([\d.]+) ([\d.]+) a [^"]*" class="notch"\/>/.exec(svg)!;
+    expect(Number(notch[2])).toBe(by! + bh!);
+    const dot = /data-pin1="true" cx="([\d.]+)" cy="([\d.]+)"/.exec(svg)!;
+    expect(Number(dot[1])).toBeGreaterThan(bx! + bw! / 2);
+    expect(Number(dot[2])).toBeGreaterThan(by! + bh! / 2);
+  });
+
   it("warns when the placement is not verified", () => {
     const svg = buildInsertionSvg(
       { label: "DIP8", pinCount: 8, chipName: "24LC64", verified: false },

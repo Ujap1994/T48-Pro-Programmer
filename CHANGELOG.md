@@ -24,6 +24,9 @@ First version.
   verify failure).
 - Update notification with *Cancel*, *Download* and *Skip this version*; nothing is installed
   automatically.
+- The *how to insert the chip* graphic for DIP chips follows the real socket (lower end, notch and pin 1
+  at the lower end), confirmed with a photo of a chip in the socket. Other packages are marked *not
+  verified*.
 - Documentation, roadmap and a Linux udev rule.
 - Packages for macOS (arm64, x64), Windows (x64, arm64) and Linux (x64, arm64), each started once on its
   own platform before publishing.
