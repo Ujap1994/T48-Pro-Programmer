@@ -1,0 +1,9 @@
+# Normalise line endings so tooling behaves identically on every OS.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary
+*.bin binary
+*.dmg binary
+*.zip binary
