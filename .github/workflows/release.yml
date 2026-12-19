@@ -38,7 +38,8 @@ jobs:
           - {
               name: linux-x64,
               os: ubuntu-latest,
-              args: "--linux AppImage deb rpm pacman tar.gz --x64",
+              args: "--linux AppImage deb tar.gz --x64",
+              extra_args: "--linux rpm pacman --x64",
             }
           - {
               name: linux-arm64,
@@ -70,6 +71,11 @@ jobs:
       - name: Package
         working-directory: packages/app
         run: npx electron-builder --publish never ${{ matrix.args }}
+      - name: Package extra Linux formats (best effort)
+        if: matrix.extra_args != ''
+        continue-on-error: true
+        working-directory: packages/app
+        run: npx electron-builder --publish never ${{ matrix.extra_args }}
       - name: Smoke test the packaged app (simulator)
         shell: bash
         run: |

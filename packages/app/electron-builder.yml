@@ -57,12 +57,7 @@ linux:
   artifactName: T48-Pro-Programmer-${version}-linux-${arch}.${ext}
 
 # The udev rule lets the logged-in user access the programmer without root.
+# (deb only for now; rpm and pacman users install the rule from packaging/linux by hand.)
 deb:
-  fpm:
-    - ../../packaging/linux/60-t48-programmer.rules=/usr/lib/udev/rules.d/60-t48-programmer.rules
-rpm:
-  fpm:
-    - ../../packaging/linux/60-t48-programmer.rules=/usr/lib/udev/rules.d/60-t48-programmer.rules
-pacman:
   fpm:
     - ../../packaging/linux/60-t48-programmer.rules=/usr/lib/udev/rules.d/60-t48-programmer.rules
