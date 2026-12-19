@@ -5,10 +5,17 @@ import { InvalidDataError, JobAbortedError, UnsupportedChipError, VerifyError } 
 
 const PROTOCOL_I2C_24C = 0x01;
 
+export type JobPhase = "preflight" | "backup" | "write" | "verify";
+
 export interface JobEvents {
+  /** Progress of the current step; it restarts for every phase. */
   onProgress?(done: number, total: number): void;
+  onPhase?(phase: JobPhase): void;
   signal?: AbortSignal;
 }
+
+export type VerifyResult =
+  { ok: true } | { ok: false; firstMismatch: number; expected?: number; actual?: number };
 
 function assertSupported(chip: ChipEntry): void {
   if (chip.type !== "memory" || chip.protocolId !== PROTOCOL_I2C_24C) {
@@ -67,11 +74,13 @@ export async function verifyChip(
   chip: ChipEntry,
   expected: Uint8Array,
   events: JobEvents = {},
-): Promise<{ ok: true } | { ok: false; firstMismatch: number }> {
+): Promise<VerifyResult> {
   const actual = await readChip(device, chip, events);
   const length = Math.max(actual.length, expected.length);
   for (let i = 0; i < length; i++) {
-    if (actual[i] !== expected[i]) return { ok: false, firstMismatch: i };
+    if (actual[i] !== expected[i]) {
+      return { ok: false, firstMismatch: i, expected: expected[i], actual: actual[i] };
+    }
   }
   return { ok: true };
 }

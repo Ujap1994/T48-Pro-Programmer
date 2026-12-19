@@ -7,11 +7,15 @@
  * Never runs in CI. The write test backs up the chip first and always restores it.
  */
 import { existsSync, readFileSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createChipDatabase } from "../../src/chips/database";
 import { readChipsFile } from "../../src/chips/file";
 import { T48Device } from "../../src/t48/device";
+import { safeWrite } from "../../src/safety/safe-write";
 import { readChip, verifyChip, writeChip } from "../../src/t48/ops-i2c";
 import { UsbTransport } from "../../src/transport/usb";
 import { nodeUsbBackend } from "../../src/transport/usb-node";
@@ -89,5 +93,21 @@ describe.skipIf(!enabled)("real T48 with a 24LC64 (opt-in: T48_HARDWARE=1)", () 
       await writeChip(device, lc64, backup);
     }
     expect(await verifyChip(device, lc64, backup)).toEqual({ ok: true });
+  }, 120_000);
+
+  it("safeWrite backs up the chip first, writes, verifies; the backup restores the original", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "t48-hw-"));
+    const original = await readChip(device, lc64);
+    try {
+      const result = await safeWrite(device, lc64, marker, { backupDir: dir });
+      expect(result.verified).toBe(true);
+      expect(Buffer.from(await readFile(result.backup.path)).equals(Buffer.from(original))).toBe(
+        true,
+      );
+    } finally {
+      await writeChip(device, lc64, original);
+      await rm(dir, { recursive: true, force: true });
+    }
+    expect(await verifyChip(device, lc64, original)).toEqual({ ok: true });
   }, 120_000);
 });

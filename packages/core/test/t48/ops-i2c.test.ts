@@ -135,13 +135,18 @@ describe("verifyChip", () => {
     const wrong = new Uint8Array(8192).fill(0xff);
     wrong[300] = 0x12;
     wrong[5000] = 0x34;
-    expect(await verifyChip(device, lc64, wrong)).toEqual({ ok: false, firstMismatch: 300 });
+    expect(await verifyChip(device, lc64, wrong)).toEqual({
+      ok: false,
+      firstMismatch: 300,
+      expected: 0x12,
+      actual: 0xff,
+    });
   });
 
   it("treats a file of the wrong size as a mismatch at its end", async () => {
     const { device } = await setup();
     const result = await verifyChip(device, lc64, new Uint8Array(100).fill(0xff));
-    expect(result).toEqual({ ok: false, firstMismatch: 100 });
+    expect(result).toEqual({ ok: false, firstMismatch: 100, actual: 0xff });
   });
 });
 

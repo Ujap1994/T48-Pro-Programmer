@@ -45,3 +45,16 @@ export {
 export { readChip, verifyChip, writeChip, type JobEvents } from "./t48/ops-i2c";
 export { ReplayTransport, TraceMismatchError } from "./transport/replay";
 export { parseTrace, serializeTrace, type Trace, type TraceEntry } from "./transport/trace";
+
+export {
+  preflight,
+  PreflightFailedError,
+  VERIFIED_FIRMWARE,
+  type CheckId,
+  type CheckStatus,
+  type PreflightCheck,
+  type PreflightReport,
+} from "./safety/checks";
+export { backupFileName, saveBackup, type SavedBackup } from "./safety/backup";
+export { safeWrite, type SafeWriteOptions, type SafeWriteResult } from "./safety/safe-write";
+export type { JobPhase, VerifyResult } from "./t48/ops-i2c";
