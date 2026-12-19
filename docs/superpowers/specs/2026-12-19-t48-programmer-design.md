@@ -87,7 +87,7 @@ docs/       Documentation, screenshots, design and plan documents.
 ```
 
 - **Transport interface** with three implementations: `UsbTransport`
-  (libusb through the `usb` npm package), `ReplayTransport` (recorded traces)
+  (the `usb` npm package, v3: a Rust/nusb based WebUSB-style binding, not libusb), `ReplayTransport` (recorded traces)
   and `SimulatorTransport` (a virtual T48 with virtual chips). All logic is
   written against the interface.
 - **Device service** in the Electron main process owns the USB interface.
@@ -198,15 +198,15 @@ Built by GitHub Actions on tags: build, test, publish.
 The matrix is delivered incrementally; each target is added once its pipeline
 is green. Windows 7/8 are not supported by current Electron. macOS builds are
 unsigned unless a signing identity is provided; the README documents the
-Gatekeeper workaround. Windows may need a libusb-compatible driver (to be
+Gatekeeper workaround. Windows may need a WinUSB driver (to be
 confirmed in Phase 0).
 
 ## 12. Risks and open items
 
 - Firmware on the connected device vs. minipro's reference firmware — recorded
   as a Phase 0 finding before any protocol code is written.
-- Native module (`usb`) inside Electron: ABI and asar-unpack behaviour must be
-  proven from a packaged app (Phase 0 exit gate).
+- Native module (`usb`) inside Electron: asar-unpack behaviour must be proven from a
+  packaged app (Phase 0 exit gate). **Done:** verified from plain Node, Electron and the packaged app.
 - Where `pin_map` is resolved to physical ZIF pins (needed for both insertion
   graphics and the contact check) — located in Phase 0.
 - Free I²C over ZIF pins for the RTC use case is limited by USB latency —
