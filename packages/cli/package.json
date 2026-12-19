@@ -1,0 +1,22 @@
+{
+  "name": "@t48/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Command line interface for the T48 programmer",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "bin": {
+    "t48": "./bin/t48.js"
+  },
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --platform=node --format=esm --target=node22 --external:usb --outfile=dist/t48.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@t48/core": "^0.0.0",
+    "esbuild": "^0.28.2"
+  },
+  "dependencies": {
+    "usb": "^3.3.1"
+  }
+}
