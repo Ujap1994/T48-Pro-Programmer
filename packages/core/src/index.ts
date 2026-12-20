@@ -64,6 +64,19 @@ export {
   type DumpKind,
   type DumpRecord,
 } from "./history/dumps";
+export {
+  PROFILE_SCHEMA,
+  ProfileError,
+  checkImage,
+  checkProfileForChip,
+  describeImage,
+  parseProfile,
+  serializeProfile,
+  type ImageCheck,
+  type Profile,
+  type ProfileAction,
+  type ProfileImage,
+} from "./profiles/profile";
 export { safeWrite, type SafeWriteOptions, type SafeWriteResult } from "./safety/safe-write";
 export type { JobPhase, VerifyResult } from "./t48/ops-i2c";
 
