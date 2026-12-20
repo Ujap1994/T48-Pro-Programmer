@@ -80,9 +80,13 @@ the socket, nothing is read and the message names both IDs, for example *expecte
 chip and its insertion graphic. If you are sure (a database entry can be wrong), **Read anyway (ignore the chip ID)**
 reads regardless; this is only offered for reading, never for writing.
 
+![The wrong chip in the socket: nothing is read, both IDs are named](img/19-chip-id-mismatch.png)
+
 **Read-only chips.** A chip with the badge *Trace-verified* can be read and verified against a file, but not written:
 the write button says so. Reading does not change the chip, but remember that its request sequence was only compared
 with the reference tool, not tested on a real chip yet. A chip that is *Listed only* cannot be read either.
+
+![A read-only chip after a read: Write is disabled, Verify is available](img/18-read-only-chip.png)
 
 ![Reading a chip](img/02-read-hex.png)
 

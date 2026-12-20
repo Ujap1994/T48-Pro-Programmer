@@ -33,6 +33,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - 16-bit memories are addressed in words, as the reference tool does (the block address is half the byte address). Found
   by the comparison above, before any such chip was read.
 - SPI chips carry the programming clock in the power-up message, as the reference does.
+- A long chip name no longer pushes the support badge out of the chip list (the name is shortened with "…", the full name is a tooltip).
 
 ## [0.4.1] - 2026-12-20
 

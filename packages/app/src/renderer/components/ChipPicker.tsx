@@ -116,7 +116,9 @@ export function ChipPicker(props: {
               className={`chip-row${chip.id === props.selectedId ? " selected" : ""}`}
               onClick={() => props.onSelect(chip)}
             >
-              <span className="chip-name">{chip.name}</span>
+              <span className="chip-name" title={chip.name}>
+                {chip.name}
+              </span>
               <span className="chip-meta">
                 {chip.manufacturer} · {chip.package}
               </span>

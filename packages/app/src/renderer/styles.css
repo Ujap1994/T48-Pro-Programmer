@@ -317,7 +317,7 @@ button.link {
   width: 100%;
   text-align: left;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 8px;
   border: none;
   border-radius: 0;
@@ -332,13 +332,20 @@ button.link {
 }
 .chip-row .chip-name {
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .chip-row .chip-meta {
   grid-column: 1;
   font-size: 12px;
   color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .chip-row .badge {
+  white-space: nowrap;
   grid-row: 1 / span 2;
   grid-column: 2;
   align-self: center;

@@ -168,3 +168,25 @@ test("documentation screenshots", async () => {
   await shot(diag.win, "17-selftest.png");
   await diag.app.close();
 });
+
+test("screenshots of a read-only chip and of a chip ID mismatch", async () => {
+  // A flash with an ID: readable (trace-verified), not writable.
+  const first = await launch();
+  await first.win.setViewportSize({ width: 1240, height: 1000 });
+  await first.win.emulateMedia({ colorScheme: "dark" });
+  await selectChip(first.win, "SST37VF512", "SST");
+  await first.win.getByRole("button", { name: "Read chip" }).click();
+  await first.win.getByText(/Read 64 KiB from SST37VF512/).waitFor();
+  await shot(first.win, "18-read-only-chip.png");
+  await first.app.close();
+
+  // The wrong chip in the socket: refused, with a deliberate second step.
+  const second = await launch({ env: { T48_SIM_CHIP_ID: "0000" } });
+  await second.win.setViewportSize({ width: 1240, height: 1000 });
+  await second.win.emulateMedia({ colorScheme: "dark" });
+  await selectChip(second.win, "SST37VF512", "SST");
+  await second.win.getByRole("button", { name: "Read chip" }).click();
+  await second.win.locator(".message.error summary").click();
+  await shot(second.win, "19-chip-id-mismatch.png");
+  await second.app.close();
+});
