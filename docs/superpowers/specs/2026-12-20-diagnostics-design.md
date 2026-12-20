@@ -16,9 +16,9 @@ lacks (that check must be designed from measurements; this page is where the mea
 | Command | Cost | Notes |
 |---|---|---|
 | `0x33` measure voltages (24-byte reply) | **30.6 ms**, very constant (p95 30.8 ms) | VPP, USB, VCC, VCCIO rails. USB read 4.94 V (version query: 4.95 V). **At idle the rails are not 0 V**: VPP 11.21 V, VCC 3.39 V, VCCIO 3.27 V. They are the programmer's internal supply rails, not voltages at the chip. |
-| `0x35` read pins (48-byte reply) | **0.22 ms** | 56 bits from byte 8 (ZIF 1–48 plus 8 ICSP/J pins); byte 1 is the over-current flag (0 at idle). With the drivers in their start state every pin reads 0. |
+| `0x35` read pins (**16-byte** reply: 8 bytes header, 8 bytes of pin bits) | **0.22 ms** | 56 pin bits from byte 8 (ZIF 1–48 plus 8 ICSP/J pins); byte 1 is the over-current flag (0 at idle). With the drivers in their start state every pin reads 0. |
 | `0x2D` reset pin drivers, `0x31` pull-ups, `0x32` pull-downs | one write each | Resistors only; nothing is driven. |
-| `0x2E/2F/30/36`, `0x1B/1C` | one write each | VCC / VPP / GND pin drivers, pin outputs, rail voltages: **these drive the pins**. Only the self-test uses them. |
+| `0x2E/2F/30/36` | one write each | VCC / VPP / GND pin drivers and pin outputs: **these connect the supply rails to the pins** (at idle about 11 V on the VPP rail). Only the self-test uses them. The reference self-test sends no BEGIN_TRANSACTION and no rail-voltage command (`0x1B/1C`), see `tools/trace/selftest-reference.md`. |
 
 ## Goals
 
@@ -55,13 +55,17 @@ programs. One session is cheap (0.22 ms per pin read) and ends at once when the 
    and are labelled "resistors only; nothing is driven". Every session ends with `0x2D` (reset pin drivers).
 2. **Poll rates from the measurement:** pins 5 Hz, voltages 1 Hz (never faster than the 30 ms conversion).
 3. **Only the USB voltage is judged:** 4.75–5.25 V ok, 4.5–4.75 V low (warning: weak port, hub or cable), below
-   4.5 V bad, above 5.5 V high. The other rails are shown as measured with the note that they are internal rails.
+   4.5 V bad, above 5.25 V high. The other rails are shown as measured with the note that they are internal rails.
 4. **The device lock is shared.** A diagnostics session counts as a job: a job request while Live runs is refused
    (`JOB_BUSY`), leaving the tab stops Live, closing the window cancels it.
 5. **Self-test guards.** The core function throws unless called with `socketEmpty: true`; the app asks for a
    confirmation with a checkbox ("The socket is empty"); the CLI needs `--socket-empty`; a running chip job blocks
    it. It always ends with `0x2D`, also on error or cancel. Over-current while testing a pin driver aborts the test
    and ends the transaction, as in the reference tool.
-6. **Honest status.** The self-test is labelled *Experimental* until its command sequence has been compared byte
-   for byte with the reference tool's recorded traffic and run on a real programmer.
-7. Reports contain no serial number or other identifier.
+6. **Honest status.** The self-test must send exactly the reference tool's requests (a fixture made with the reference
+   tool against a fake USB layer, so it is checked without hardware). It stays labelled *Experimental* until it has also
+   run on a real programmer. If that byte match cannot be reached, the self-test stays out of the UI.
+7. **Live never looks like a job.** A live session does not make the app "busy" for the close dialog (closing
+   cancels it without asking), and the background probe returns the last known state meanwhile (never "in use
+   by another program").
+8. Reports contain no serial number or other identifier.

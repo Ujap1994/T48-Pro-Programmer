@@ -50,7 +50,7 @@ export interface PinSample { overcurrent: boolean; levels: boolean[] }          
 export function buildMeasureRequest(): Uint8Array;               // 16 bytes
 export function parseMeasureReply(reply: Uint8Array): Rails;     // throws T48Error on a reply shorter than 24 bytes
 export function buildReadPinsRequest(): Uint8Array;              // 8 bytes
-export function parseReadPinsReply(reply: Uint8Array): PinSample; // throws on a reply shorter than 15 bytes
+export function parseReadPinsReply(reply: Uint8Array): PinSample; // the real reply has 16 bytes; throws below 15
 export function buildDriverRequest(cmd: number, pin?: PinDriver): Uint8Array;  // 64 bytes (reset/pulls: 48)
 export function buildSetOut(pin: number, level: boolean): Uint8Array;           // 8 bytes
 ```
@@ -63,7 +63,7 @@ export function buildSetOut(pin: number, level: boolean): Uint8Array;           
   `a set bit means high and byte 1 is the over-current flag`; `rejects short and empty replies`; `builds the requests the reference tool sends (lengths and bytes)`;
   `the pin tables have 17 VPP, 34 VCC and 35 GND entries and no pin number above 56`; `T48Device sends measure / read / pulls / reset on the command endpoint` (with a recording transport).
 - [ ] **Step 2:** `npx vitest run packages/core/test/t48/diagnostics.test.ts` — Expected: FAIL (module missing).
-- [ ] **Step 3:** Implement. Rail arithmetic exactly as the reference: `vpp = raw*0xf78/0x1000`, `usb = raw*0xccf6/0x27000`,
+- [ ] **Step 3:** Implement. VCC is clamped at 0 (the reference tool's `- 0x14` underflows on an unsigned integer; a rail must never be negative or NaN). Rail arithmetic exactly as the reference: `vpp = raw*0xf78/0x1000`, `usb = raw*0xccf6/0x27000`,
   `vcc = raw*0xb32e/0x27000 - 0x14`, `vccio = raw*0x294/0x1000` (integer arithmetic, then `/100`).
 - [ ] **Step 4:** PASS; `npm run typecheck && npm run lint`. **Step 5:** Commit `feat(core): diagnostics protocol (measure rails, read pins, pin drivers)`.
 
