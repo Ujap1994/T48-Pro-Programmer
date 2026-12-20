@@ -63,7 +63,13 @@ describe("chip database", () => {
 
   it("maps type codes and assigns support levels conservatively", () => {
     expect(db.get("Microchip/24LC64")).toMatchObject({ type: "memory", support: "experimental" });
-    expect(db.get("Winbond/W25Q32")).toMatchObject({ type: "memory", support: "listed" });
+    // An SPI flash: its read sequence is verified against the reference, writing is not.
+    expect(db.get("Winbond/W25Q32")).toMatchObject({
+      type: "memory",
+      support: "trace-verified",
+      canRead: true,
+      canWrite: false,
+    });
     expect(db.get("Atmel/ATMEGA328P")).toMatchObject({ type: "mcu", support: "listed" });
   });
 

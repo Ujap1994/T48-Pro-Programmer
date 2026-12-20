@@ -55,11 +55,50 @@ const PROTOCOL_I2C_24C = 0x01;
  */
 const HARDWARE_VERIFIED = new Set(["MICROCHIP memory/24LC64"]);
 
-/** Families whose protocol is implemented. Raise a level only after it was earned. */
-function supportFor(row: { type: number; protocolId: number }): SupportLevel {
-  if (CHIP_TYPES[row.type] === "memory" && row.protocolId === PROTOCOL_I2C_24C)
-    return "experimental";
-  return "listed";
+/**
+ * Memory protocols whose READ request sequence was compared with the reference tool (minipro, run against a fake
+ * USB layer, see tools/chipdb/read-reference.ts): BEGIN, STATUS, [READ, STATUS] per block, END, preceded by the chip
+ * ID check (BEGIN, STATUS, READID, END) for chips that have an ID. Protocol 1 (I2C) is verified further, see below.
+ */
+export const READ_VERIFIED_PROTOCOLS: ReadonlySet<number> = new Set([
+  0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12,
+  0x13, 0x14, 0x27, 0x28, 0x29, 0x30,
+]);
+
+interface Capabilities {
+  support: SupportLevel;
+  canRead: boolean;
+  canWrite: boolean;
+}
+
+/**
+ * What the app may do with a chip. Writing is limited to I2C EEPROMs (protocol 1, tested on real hardware).
+ * Memories of the verified read protocols can be read: *trace-verified*, read-only. A chip with extra data memory
+ * (OTP, security registers) is read differently by the reference tool and stays listed. Raise a level only after
+ * it was earned.
+ */
+function capabilitiesFor(row: {
+  type: number;
+  protocolId: number;
+  dataSize: number;
+  dataSize2: number;
+  readBuffer: number;
+  codeSize: number;
+}): Capabilities {
+  const type = CHIP_TYPES[row.type];
+  if (type === "memory" && row.protocolId === PROTOCOL_I2C_24C) {
+    return { support: "experimental", canRead: true, canWrite: true };
+  }
+  const readable =
+    (type === "memory" || type === "sram") &&
+    READ_VERIFIED_PROTOCOLS.has(row.protocolId) &&
+    row.dataSize === 0 &&
+    row.dataSize2 === 0 &&
+    row.readBuffer > 0 &&
+    row.codeSize > 0;
+  return readable
+    ? { support: "trace-verified", canRead: true, canWrite: false }
+    : { support: "listed", canRead: false, canWrite: false };
 }
 
 export function rowsToFile(rows: readonly RawChipRow[], source: string): ChipsFile {
@@ -117,9 +156,16 @@ export function expandChips(file: ChipsFile): ChipEntry[] {
         pinMap: num("pinMap"),
         packageDetails: num("packageDetails"),
         config: (r[col.config] as string | null) ?? null,
-        support: HARDWARE_VERIFIED.has(base)
-          ? "hardware-verified"
-          : supportFor({ type: num("type"), protocolId }),
+        ...(HARDWARE_VERIFIED.has(base)
+          ? ({ support: "hardware-verified", canRead: true, canWrite: true } as const)
+          : capabilitiesFor({
+              type: num("type"),
+              protocolId,
+              dataSize: num("dataSize"),
+              dataSize2: num("dataSize2"),
+              readBuffer: num("readBuffer"),
+              codeSize: num("codeSize"),
+            })),
       });
     }
   }

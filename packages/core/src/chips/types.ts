@@ -30,6 +30,10 @@ export interface ChipEntry {
   packageDetails: number;
   config: string | null;
   support: SupportLevel;
+  /** The app may read this chip (the read request sequence is verified). */
+  canRead: boolean;
+  /** The app may write this chip (only what is verified for writing: I2C EEPROMs). */
+  canWrite: boolean;
 }
 
 export interface ChipFilter {
