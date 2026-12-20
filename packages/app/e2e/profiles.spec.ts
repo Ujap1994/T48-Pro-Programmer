@@ -164,7 +164,7 @@ test("a missing file offers Choose file…", async () => {
 
 test("a chip this version cannot program gets no profile", async () => {
   const { app, win } = await launch();
-  await win.fill(".search", "W25Q64");
+  await win.fill(".search", "ATMEGA328P"); // a microcontroller: listed only (flash chips can be read now)
   await win.getByRole("radio", { name: "All" }).click();
   const listed = win.locator(".chip-row", { hasText: "Listed only" }).first();
   await listed.click();
@@ -174,7 +174,7 @@ test("a chip this version cannot program gets no profile", async () => {
   await dialog.getByLabel("Name").fill("Nope");
   await dialog.getByRole("radio", { name: "Read chip" }).check();
   await dialog.getByRole("button", { name: "Create" }).click();
-  await expect(dialog).toContainText("This chip cannot be programmed in this version.");
+  await expect(dialog).toContainText("This version cannot do this with this chip.");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(rows(win)).toHaveCount(0);
   await app.close();

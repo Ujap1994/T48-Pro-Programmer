@@ -76,11 +76,12 @@ export class SimulatorTransport implements Transport {
 
   private readonly pins: PinModel;
   private readonly driverLog: number[] = [];
-  private idInfo: { value: number; type: number };
+  private idInfo: { value: number; type: number; width: number };
 
   constructor(private readonly options: SimulatorOptions = {}) {
     this.memory = Uint8Array.from(options.contents ?? []);
-    this.idInfo = { value: options.id?.value ?? 0, type: options.id?.type ?? 1 };
+    const initialId = options.id?.value ?? 0;
+    this.idInfo = { value: initialId, type: options.id?.type ?? 1, width: idByteCount(initialId) };
     this.pins = new PinModel({
       stuckLow: options.pins?.stuckLow,
       stuckHigh: options.pins?.stuckHigh,
@@ -90,7 +91,8 @@ export class SimulatorTransport implements Transport {
 
   /** "Inserts" a chip: the simulator answers the chip ID of that chip from now on (or `id`, for a wrong chip). */
   insert(chip: ChipEntry, id: number = chip.chipId): void {
-    this.idInfo = { value: id, type: 1 };
+    // The programmer reads as many ID bytes as the inserted chip has, whatever the chip answers.
+    this.idInfo = { value: id, type: 1, width: idByteCount(chip.chipId) };
   }
 
   /** Every pin command (reset, pulls, drivers, outputs) received so far, in order. */
@@ -243,8 +245,7 @@ export class SimulatorTransport implements Transport {
 
   private idReply(): Uint8Array {
     const reply = new Uint8Array(32);
-    const { value, type } = this.idInfo;
-    const bytes = idByteCount(value);
+    const { value, type, width: bytes } = this.idInfo;
     reply[0] = type;
     const little = type === 3 || type === 4;
     for (let i = 0; i < bytes; i++) {
