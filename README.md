@@ -97,10 +97,10 @@ xattr -dr com.apple.quarantine "/Applications/T48 Pro Programmer.app"
 ```
 
 **Windows and Linux.** Packages are built for every release (Windows installer and portable; Linux
-AppImage, `.deb`, `.rpm`, pacman and `.tar.gz`; x64 and arm64) and each one is started once on its own
-platform before it is published. They have **not been tested on real hardware yet**: the maintainer
-tests them live after the macOS version is stable. Snap and Flatpak are not available yet, see the
-[Roadmap](ROADMAP.md#release-packages).
+AppImage, `.deb`, `.rpm`, pacman, `.tar.gz` and Flatpak for x64 and arm64, Snap for x64) and each one is
+checked when it is built. The app inside is started once on its own platform before it is published (the
+Flatpak and the Snap themselves are built and checked, but not yet started on a real system). They have
+**not been tested on real hardware yet**: the maintainer tests them live after the macOS version is stable.
 
 **macOS builds** exist for Apple silicon (arm64), Intel (x64) and as one **universal** app for both
 (`.dmg` and `.zip`).
@@ -108,7 +108,12 @@ tests them live after the macOS version is stable. Snap and Flatpak are not avai
 - Windows may need a WinUSB driver for the programmer (the driver installed by the vendor software
   should work; otherwise install one with [Zadig](https://zadig.akeo.ie/)).
 - Linux needs a udev rule so that your user may access the programmer. The `.deb`, `.rpm` and pacman
-  packages install it; for the AppImage and the `.tar.gz` install [`packaging/linux/60-t48-programmer.rules`](packaging/linux/60-t48-programmer.rules).
+  packages install it; for the AppImage, the `.tar.gz`, the Flatpak and the Snap install
+  [`packaging/linux/60-t48-programmer.rules`](packaging/linux/60-t48-programmer.rules) on the host.
+- **Flatpak:** `flatpak install --user ./T48-Pro-Programmer-<version>-linux-<arch>.flatpak`. It may use USB devices
+  (`--device=all`), your Documents folder (for backups) and the network (update check) and nothing else.
+- **Snap:** `sudo snap install --dangerous ./T48-Pro-Programmer-<version>-linux-amd64.snap`, then allow USB access
+  once with `sudo snap connect t48-pro-programmer:raw-usb`.
 
 ## Quick start
 

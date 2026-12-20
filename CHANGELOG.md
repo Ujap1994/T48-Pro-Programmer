@@ -5,6 +5,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-20
+
+### Added
+
+- **Linux:** a **Flatpak** (x64 and arm64) and a **Snap** (x64). The build checks that they exist and that the Snap has the
+  right name and the `raw-usb` plug; they have been built but not yet started on a real system. The Flatpak may use USB
+  devices, Documents and the network only. A locally installed Snap needs
+  `sudo snap connect t48-pro-programmer:raw-usb` once.
+- Singular wording ("1 chip", "1 Chip", "1 pin does not follow…").
+- The self-test result is shown in the interface language (German too), not only the summary.
+
+### Changed
+
+- The app's data folder is now named **T48 Pro Programmer** (it was `@t48/app`, the npm package name). On the first start the settings
+  and the profile files are copied over from the old folder (once; nothing is overwritten or deleted there).
+  The History and backups live in Documents and are not affected.
+
 ## [0.4.0] - 2026-12-20
 
 ### Added

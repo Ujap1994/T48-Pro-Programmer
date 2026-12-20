@@ -141,7 +141,7 @@ its contents while the app runs.
 | Message | What to do |
 |---------|------------|
 | *T48 in use by another program* / *The programmer is in use by another program* | Close the vendor tool or `minipro`, then **Check again** |
-| *Access to the programmer was denied* | Windows: install a WinUSB driver. Linux: install the [udev rule](../packaging/linux/60-t48-programmer.rules) |
+| *Access to the programmer was denied* | Windows: install a WinUSB driver. Linux: install the [udev rule](../packaging/linux/60-t48-programmer.rules) on the host (also for Flatpak and Snap; a Snap needs `sudo snap connect t48-pro-programmer:raw-usb` once) |
 | *Lost contact with the programmer* | Check the cable; the chip was powered down. A half-written chip must be written again; your backup is in the backup folder |
 | *The programmer reported over-current* | The chip was powered down. Check the chip, its orientation and the insertion graphic |
 | *The file has N bytes, but this chip holds M bytes* | Use a file of exactly the chip size |

@@ -102,7 +102,7 @@ Built for every release by GitHub Actions. Each package is started once on its o
 |----------|---------------|-------------------|
 | macOS | arm64, x64 and universal: `.dmg` + `.zip` | |
 | Windows | x64 and arm64: installer + portable | |
-| Linux | x64 and arm64: AppImage, `.deb`, `.rpm`, pacman, `.tar.gz` | Snap, Flatpak |
+| Linux | x64 and arm64: AppImage, `.deb`, `.rpm`, pacman, `.tar.gz`, Flatpak; x64: Snap | Snap for arm64 (the quick Snap template is x64 only) |
 
 Windows and Linux (Mint) are verified live on real hardware with the maintainer once the macOS
 version runs cleanly; until then those builds are *untested*. Notes:
