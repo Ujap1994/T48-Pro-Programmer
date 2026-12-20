@@ -7,3 +7,4 @@ export * from "./inspector";
 export * from "./numbers";
 export * from "./registers";
 export * from "./rtc";
+export * from "./diagnostics";

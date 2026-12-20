@@ -8,6 +8,7 @@ import {
 } from "@t48/core/tools";
 import { Actions, type JobView, type Message } from "./components/Actions";
 import { Calculator } from "./components/Calculator";
+import { Diagnostics } from "./components/Diagnostics";
 import { Editor } from "./components/Editor";
 import { History } from "./components/History";
 import { ChangedImageDialog, NewProfileDialog } from "./components/ProfileDialogs";
@@ -478,6 +479,11 @@ function Main({
             onNew={() => setProfileDialog(editor ? "buffer" : "pick")}
             onRun={(id) => void runProfile(id)}
           />
+        </main>
+      )}
+      {tab === "diagnostics" && (
+        <main className="page">
+          <Diagnostics device={device} jobRunning={job !== undefined} />
         </main>
       )}
       {tab === "history" && (

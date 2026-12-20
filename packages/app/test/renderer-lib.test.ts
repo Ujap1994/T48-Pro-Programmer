@@ -12,6 +12,7 @@ import { buildInsertionSvg, insertionKind } from "../src/renderer/lib/insertion"
 import { MAX_FAVORITES, filterChips, toggleFavorite } from "../src/renderer/lib/chip-lists";
 import { formatAddress, shortHash, summariseDiff } from "../src/renderer/lib/history-view";
 import { baseName } from "../src/renderer/lib/paths";
+import { anomalies, isNoIo, pinGridLayout } from "../src/renderer/lib/diagnostics-view";
 
 const placeholders = (text: string): string[] =>
   [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();
@@ -263,5 +264,38 @@ describe("baseName (paths shown in the profile list)", () => {
     expect(baseName("C:\\Users\\someone\\fw\\clock.bin")).toBe("clock.bin");
     expect(baseName("clock.bin")).toBe("clock.bin");
     expect(baseName("")).toBe("");
+  });
+});
+
+describe("diagnostics view helpers", () => {
+  it("pinGridLayout places pins 1-56 once: 1 at the bottom of the right column, 25 at the top of the left", () => {
+    const cells = pinGridLayout();
+    expect(cells.map((c) => c.pin).sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 56 }, (_, i) => i + 1),
+    );
+    const at = (pin: number) => cells.find((c) => c.pin === pin)!;
+    expect(at(1)).toMatchObject({ column: "right", row: 23 });
+    expect(at(24)).toMatchObject({ column: "right", row: 0 });
+    expect(at(25)).toMatchObject({ column: "left", row: 0 });
+    expect(at(48)).toMatchObject({ column: "left", row: 23 });
+    expect(at(49)).toMatchObject({ column: "extra", row: 0 });
+    expect(at(56)).toMatchObject({ column: "extra", row: 7 });
+  });
+
+  it("pins without an I/O line are 52, 54 and 56", () => {
+    expect([49, 50, 51, 52, 53, 54, 55, 56].filter(isNoIo)).toEqual([52, 54, 56]);
+  });
+
+  it("anomalies lists the pins that do not follow the pulls, never the pins without an I/O line", () => {
+    const classes = Array.from({ length: 56 }, () => "follows") as (
+      "follows" | "held-low" | "held-high" | "unstable"
+    )[];
+    classes[4] = "held-low";
+    classes[8] = "held-high";
+    classes[51] = "held-low"; // pin 52: no I/O line
+    expect(anomalies(classes)).toEqual([
+      { pin: 5, class: "held-low" },
+      { pin: 9, class: "held-high" },
+    ]);
   });
 });

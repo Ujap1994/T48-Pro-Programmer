@@ -1091,3 +1091,129 @@ table.inspector td {
   font-size: 12px;
   color: var(--muted);
 }
+
+/* Diagnostics */
+.diagnostics {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rails {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+.rail .label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.rail .value {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.verdict {
+  font-size: 12px;
+  font-weight: 600;
+}
+.verdict.ok {
+  color: var(--ok);
+}
+.verdict.low,
+.verdict.high {
+  color: var(--warn);
+}
+.verdict.bad {
+  color: var(--bad);
+}
+.overcurrent.bad {
+  color: var(--bad);
+  font-weight: 600;
+}
+.pulls {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 12px 8px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.pulls legend {
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.zif {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+.zif-column {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.zif-column.extra {
+  padding-left: 18px;
+  border-left: 1px dashed var(--line);
+}
+.zif-column.left {
+  order: 1;
+}
+.zif-column.right {
+  order: 2;
+}
+.zif-column.extra {
+  order: 3;
+}
+.pin {
+  width: 34px;
+  height: 17px;
+  font-size: 10px;
+  line-height: 17px;
+  text-align: center;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.pin[data-level="high"] {
+  background: color-mix(in srgb, var(--ok) 35%, transparent);
+  color: var(--text);
+}
+.pin[data-noio] {
+  opacity: 0.45;
+  border-style: dashed;
+}
+.pin[data-class="held-low"] {
+  outline: 2px solid var(--accent);
+}
+.pin[data-class="held-high"] {
+  outline: 2px solid var(--warn);
+}
+.pin[data-class="unstable"] {
+  outline: 2px solid var(--bad);
+}
+.scan-result ul,
+.selftest-failed {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+.badge.experimental {
+  display: inline-block;
+}

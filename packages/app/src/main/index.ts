@@ -39,6 +39,22 @@ if (process.env.T48_USER_DATA) app.setPath("userData", process.env.T48_USER_DATA
 const SIM_LATENCY_MS = Number(process.env.T48_SIM_LATENCY_MS ?? 0) || 0;
 const UPDATE_API = process.env.T48_UPDATE_API;
 const SIM_BUSY = process.env.T48_SIM_BUSY === "1";
+/** Test hooks for the simulator's diagnostics: stuck pins ("5,9"), a weak USB port, a broken protection. */
+const pinList = (value: string | undefined): number[] | undefined =>
+  value ? value.split(",").map(Number).filter(Number.isInteger) : undefined;
+const SIM_DIAG = {
+  pins: {
+    stuckLow: pinList(process.env.T48_SIM_STUCK_LOW),
+    stuckHigh: pinList(process.env.T48_SIM_STUCK_HIGH),
+  },
+  rails: process.env.T48_SIM_USB_VOLTS ? { usb: Number(process.env.T48_SIM_USB_VOLTS) } : undefined,
+  protectionBroken:
+    process.env.T48_SIM_PROTECTION_BROKEN === "vpp"
+      ? ("vpp" as const)
+      : process.env.T48_SIM_PROTECTION_BROKEN === "vcc"
+        ? ("vcc" as const)
+        : undefined,
+};
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_SEARCH_RESULTS = 200;
 
@@ -88,7 +104,12 @@ async function start(): Promise<void> {
   await settings.load();
   const chips = createChipDatabase(readChipsFile(chipsPath()));
   const simulator = SIMULATOR
-    ? new SimulatorTransport({ latencyMs: SIM_LATENCY_MS, faults: { busy: SIM_BUSY } })
+    ? new SimulatorTransport({
+        latencyMs: SIM_LATENCY_MS,
+        faults: { busy: SIM_BUSY, protectionBroken: SIM_DIAG.protectionBroken },
+        pins: SIM_DIAG.pins,
+        rails: SIM_DIAG.rails,
+      })
     : undefined;
   const service = new DeviceService({
     createTransport: (): Transport => simulator ?? new UsbTransport(nodeUsbBackend),

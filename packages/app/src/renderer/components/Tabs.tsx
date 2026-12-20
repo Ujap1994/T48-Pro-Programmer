@@ -1,7 +1,16 @@
 import { useT } from "../i18n/context";
 
-export type TabId = "chip" | "profiles" | "history" | "editor" | "calculator" | "registers";
-const TABS: TabId[] = ["chip", "profiles", "history", "editor", "calculator", "registers"];
+export type TabId =
+  "chip" | "profiles" | "history" | "editor" | "calculator" | "registers" | "diagnostics";
+const TABS: TabId[] = [
+  "chip",
+  "profiles",
+  "history",
+  "editor",
+  "calculator",
+  "registers",
+  "diagnostics",
+];
 
 export function Tabs({
   active,
