@@ -6,6 +6,7 @@ import {
   sanitizeChipIds,
   validateDumpId,
   validateNote,
+  validateProfileCreate,
 } from "../src/main/ipc-validate";
 
 describe("closeDecision (Review Focus: closing while a job runs)", () => {
@@ -122,5 +123,50 @@ describe("validateNote", () => {
     expect(validateNote("")).toEqual({ ok: true, note: "" });
     expect(validateNote("x".repeat(501))).toMatchObject({ ok: false });
     expect(validateNote(5)).toMatchObject({ ok: false });
+  });
+});
+
+describe("validateProfileCreate (the renderer never sends a path)", () => {
+  const base = { name: "Clock", chipId: "A/B", action: "write", source: "pick" };
+
+  it("accepts a well-formed request and copies only the known fields", () => {
+    const result = validateProfileCreate({ ...base, path: "/etc/passwd", image: { path: "/x" } });
+    expect(result).toEqual({ ok: true, request: base });
+    const data = new Uint8Array(4);
+    expect(
+      validateProfileCreate({ ...base, source: "buffer", data, suggestedName: "fw.bin" }),
+    ).toEqual({
+      ok: true,
+      request: { ...base, source: "buffer", data, suggestedName: "fw.bin" },
+    });
+    expect(validateProfileCreate({ ...base, action: "read", source: "none" })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it.each([
+    [null],
+    ["x"],
+    [{ ...base, name: 5 }],
+    [{ ...base, name: "x".repeat(201) }],
+    [{ ...base, chipId: "" }],
+    [{ ...base, chipId: "x".repeat(201) }],
+    [{ ...base, action: "erase" }],
+    [{ ...base, source: "path" }],
+    [{ ...base, source: "buffer" }],
+    [{ ...base, source: "buffer", data: [1, 2, 3] }],
+    [{ ...base, suggestedName: 5 }],
+  ])("rejects %j", (raw) => {
+    expect(validateProfileCreate(raw)).toMatchObject({ ok: false });
+  });
+
+  it("rejects absurdly large buffers", () => {
+    expect(
+      validateProfileCreate({
+        ...base,
+        source: "buffer",
+        data: new Uint8Array(65 * 1024 * 1024),
+      }),
+    ).toMatchObject({ ok: false });
   });
 });

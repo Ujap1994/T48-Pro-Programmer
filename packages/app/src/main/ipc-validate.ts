@@ -1,5 +1,5 @@
 import { isDumpId } from "@t48/core";
-import type { JobSpec } from "../shared/api";
+import type { JobSpec, ProfileCreateRequest } from "../shared/api";
 
 const MAX_CHIP_ID = 200;
 const MAX_DATA_BYTES = 64 * 1024 * 1024;
@@ -63,4 +63,39 @@ export function validateNote(
   if (typeof raw !== "string" || raw.length > MAX_NOTE)
     return { ok: false, message: `The note must be text of at most ${MAX_NOTE} characters.` };
   return { ok: true, note: raw };
+}
+
+const MAX_PROFILE_TEXT = 200;
+
+/** A request to create a profile. Known fields only: a path from the renderer is never used. */
+export function validateProfileCreate(
+  raw: unknown,
+): { ok: true; request: ProfileCreateRequest } | { ok: false; message: string } {
+  const bad = (message: string) => ({ ok: false as const, message });
+  if (typeof raw !== "object" || raw === null) return bad("The request is not an object.");
+  const r = raw as Record<string, unknown>;
+  if (typeof r.name !== "string" || r.name.length > MAX_PROFILE_TEXT) return bad("Invalid name.");
+  if (typeof r.chipId !== "string" || r.chipId.length === 0 || r.chipId.length > MAX_CHIP_ID)
+    return bad("Invalid chip id.");
+  if (r.action !== "read" && r.action !== "write" && r.action !== "verify")
+    return bad("Invalid action.");
+  if (r.source !== "none" && r.source !== "pick" && r.source !== "buffer")
+    return bad("Invalid source.");
+  const request: ProfileCreateRequest = {
+    name: r.name,
+    chipId: r.chipId,
+    action: r.action,
+    source: r.source,
+  };
+  if (r.source === "buffer") {
+    if (!(r.data instanceof Uint8Array)) return bad("The data must be a byte array.");
+    if (r.data.length > MAX_DATA_BYTES) return bad("The data is too large.");
+    request.data = r.data;
+  }
+  if (r.suggestedName !== undefined) {
+    if (typeof r.suggestedName !== "string" || r.suggestedName.length > MAX_PROFILE_TEXT)
+      return bad("Invalid file name.");
+    request.suggestedName = r.suggestedName;
+  }
+  return { ok: true, request };
 }

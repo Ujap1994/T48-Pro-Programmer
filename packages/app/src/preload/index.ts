@@ -27,6 +27,16 @@ const api: T48Api = {
     remove: (id) => ipcRenderer.invoke(CH.historyRemove, id),
     reveal: (id) => ipcRenderer.invoke(CH.historyReveal, id),
   },
+  profiles: {
+    list: () => ipcRenderer.invoke(CH.profilesList),
+    create: (request) => ipcRenderer.invoke(CH.profilesCreate, request),
+    load: (id) => ipcRenderer.invoke(CH.profilesLoad, id),
+    accept: (id) => ipcRenderer.invoke(CH.profilesAccept, id),
+    relink: (id) => ipcRenderer.invoke(CH.profilesRelink, id),
+    rename: (id, name) => ipcRenderer.invoke(CH.profilesRename, id, name),
+    remove: (id) => ipcRenderer.invoke(CH.profilesRemove, id),
+    markRun: (id, ok) => ipcRenderer.invoke(CH.profilesMarkRun, id, ok),
+  },
   files: {
     open: () => ipcRenderer.invoke(CH.filesOpen),
     save: (suggestedName, data) => ipcRenderer.invoke(CH.filesSave, suggestedName, data),

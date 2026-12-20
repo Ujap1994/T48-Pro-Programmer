@@ -22,7 +22,9 @@ import {
   validateDumpId,
   validateJobSpec,
   validateNote,
+  validateProfileCreate,
 } from "./ipc-validate";
+import { ProfileService, isProfileId } from "./profiles";
 import { SettingsStore, withRecent } from "./settings";
 import { smoke } from "./smoke";
 import { checkForUpdate, releaseFetcher } from "./update-check";
@@ -256,6 +258,43 @@ function registerIpc(
     const id = validateDumpId(raw);
     if (id.ok) shell.showItemInFolder(history().path(id.id));
   });
+  // Profiles: the main process shows the file dialogs itself, so no path ever comes from the renderer.
+  const profiles = new ProfileService({
+    dir: join(app.getPath("userData"), "profiles"),
+    chips,
+    pickOpenPath: async () => {
+      const picked = await dialog.showOpenDialog(window!, { properties: ["openFile"] });
+      return picked.canceled ? null : (picked.filePaths[0] ?? null);
+    },
+    pickSavePath: async (suggestedName) => {
+      const picked = await dialog.showSaveDialog(window!, { defaultPath: suggestedName });
+      return picked.canceled || !picked.filePath ? null : picked.filePath;
+    },
+  });
+  ipcMain.handle(CH.profilesList, () => profiles.list());
+  ipcMain.handle(CH.profilesCreate, (_e, raw: unknown) => {
+    const checked = validateProfileCreate(raw);
+    if (!checked.ok) return { ok: false, code: "INVALID_REQUEST", message: checked.message };
+    return profiles.create(checked.request);
+  });
+  ipcMain.handle(CH.profilesLoad, (_e, id: unknown) =>
+    isProfileId(id) ? profiles.load(id) : null,
+  );
+  ipcMain.handle(CH.profilesAccept, (_e, id: unknown) =>
+    isProfileId(id) ? profiles.accept(id) : null,
+  );
+  ipcMain.handle(CH.profilesRelink, (_e, id: unknown) =>
+    isProfileId(id) ? profiles.relink(id) : null,
+  );
+  ipcMain.handle(CH.profilesRename, (_e, id: unknown, name: unknown) =>
+    isProfileId(id) && typeof name === "string" ? profiles.rename(id, name) : null,
+  );
+  ipcMain.handle(CH.profilesRemove, (_e, id: unknown) =>
+    isProfileId(id) ? profiles.remove(id) : undefined,
+  );
+  ipcMain.handle(CH.profilesMarkRun, (_e, id: unknown, ok: unknown) =>
+    isProfileId(id) && typeof ok === "boolean" ? profiles.markRun(id, ok) : undefined,
+  );
   ipcMain.handle(CH.filesOpen, async () => {
     const picked = await dialog.showOpenDialog(window!, { properties: ["openFile"] });
     const file = picked.filePaths[0];

@@ -6,9 +6,20 @@ import type {
   DumpRecord,
   JobPhase,
   PreflightReport,
+  Profile,
+  ProfileAction,
 } from "@t48/core";
 
-export type { ChipEntry, ChipFilter, DeviceInfo, DumpRecord, JobPhase, PreflightReport };
+export type {
+  ChipEntry,
+  ChipFilter,
+  DeviceInfo,
+  DumpRecord,
+  JobPhase,
+  PreflightReport,
+  Profile,
+  ProfileAction,
+};
 
 export interface UpdateInfo {
   version: string;
@@ -59,6 +70,29 @@ export type JobEvent =
 
 export type JobOutcome = { ok: true; result: JobResult } | { ok: false; failure: JobFailure };
 
+/** A stored profile as the profile tab shows it. */
+export interface ProfileView {
+  id: string;
+  profile: Profile;
+  /** The image file as it is now compared with what the profile was saved with. */
+  image: "none" | "ok" | "changed" | "missing";
+  /** Why the profile cannot be run (unknown chip, listed-only chip, wrong size). */
+  problem?: { code: string; message: string };
+}
+
+export interface ProfileCreateRequest {
+  name: string;
+  chipId: string;
+  action: ProfileAction;
+  /** `pick`: the main process opens a file dialog; `buffer`: it saves `data` through a save dialog. */
+  source: "none" | "pick" | "buffer";
+  data?: Uint8Array;
+  suggestedName?: string;
+}
+
+export type ProfileCreateResult =
+  { ok: true; id: string } | { ok: false; code: string; message: string };
+
 export interface RegisterDisplay {
   radix: 2 | 10 | 16;
   groupBits: 4 | 8;
@@ -108,6 +142,19 @@ export interface T48Api {
     remove(id: string): Promise<boolean>;
     /** Shows the dump in the file manager. */
     reveal(id: string): Promise<void>;
+  };
+  profiles: {
+    list(): Promise<ProfileView[]>;
+    create(request: ProfileCreateRequest): Promise<ProfileCreateResult>;
+    /** The profile and, when the image exists, its bytes (also when the file changed). */
+    load(id: string): Promise<{ view: ProfileView; data?: Uint8Array } | null>;
+    /** Adopt the changed image file: the profile's checksum is updated. */
+    accept(id: string): Promise<ProfileView | null>;
+    /** Choose another file for the image. */
+    relink(id: string): Promise<ProfileView | null>;
+    rename(id: string, name: string): Promise<ProfileView | null>;
+    remove(id: string): Promise<void>;
+    markRun(id: string, ok: boolean): Promise<void>;
   };
   files: {
     open(): Promise<{ name: string; data: Uint8Array } | null>;
