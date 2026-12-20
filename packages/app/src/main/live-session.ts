@@ -92,6 +92,8 @@ export class LiveSession {
     if (this.ended) return;
     this.ended = true;
     if (this.timer) clearInterval(this.timer);
+    // Even a failed session releases the pin drivers and pulls if the programmer still listens.
+    await this.device.resetPinDrivers().catch(() => undefined);
     await this.device.close().catch(() => undefined);
     this.onFailed(error);
   }

@@ -130,6 +130,39 @@ describe("DeviceService: live diagnostics", () => {
     expect(service.live).toBe(false);
   });
 
+  it("a failing programmer ends the session with an error and still releases the pull resistors", async () => {
+    const sim = new SimulatorTransport();
+    const writes: number[] = [];
+    let broken = false;
+    const transport: Transport = {
+      open: () => sim.open(),
+      close: () => sim.close(),
+      write: async (endpoint, data) => {
+        writes.push(data[0] ?? -1);
+        await sim.write(endpoint, data);
+      },
+      read: async (endpoint, length) => {
+        if (broken) throw new Error("USB transfer failed: broken pipe");
+        return sim.read(endpoint, length);
+      },
+    };
+    const service = new DeviceService({
+      createTransport: () => transport,
+      chips: db,
+      backupDir: () => dir,
+      keepReads: () => 0,
+    });
+    const events: DiagEvent[] = [];
+    await service.startLive({ pulls: "up" }, (e) => events.push(e));
+    expect(sim.driversReset()).toBe(false); // the pull-up is set
+    broken = true; // the programmer stops answering, but still accepts writes
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(events.at(-1)).toMatchObject({ type: "ended", reason: "error" });
+    expect(service.live).toBe(false);
+    expect(writes.at(-1)).toBe(0x2d); // the last thing sent is the release of the pins
+    expect(sim.driversReset()).toBe(true);
+  });
+
   it("a second start while Live runs is refused; stopping when nothing runs is fine", async () => {
     const { service, emit } = setup();
     await service.stopLive();
