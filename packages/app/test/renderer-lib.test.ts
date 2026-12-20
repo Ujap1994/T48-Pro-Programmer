@@ -12,7 +12,7 @@ import { buildInsertionSvg, insertionKind } from "../src/renderer/lib/insertion"
 import { MAX_FAVORITES, filterChips, toggleFavorite } from "../src/renderer/lib/chip-lists";
 import { formatAddress, shortHash, summariseDiff } from "../src/renderer/lib/history-view";
 import { baseName } from "../src/renderer/lib/paths";
-import { anomalies, isNoIo, pinGridLayout } from "../src/renderer/lib/diagnostics-view";
+import { anomalies, checkKind, isNoIo, pinGridLayout } from "../src/renderer/lib/diagnostics-view";
 
 const placeholders = (text: string): string[] =>
   [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();
@@ -297,5 +297,49 @@ describe("diagnostics view helpers", () => {
       { pin: 5, class: "held-low" },
       { pin: 9, class: "held-high" },
     ]);
+  });
+});
+
+describe("plural forms", () => {
+  it("uses the .one variant of a key when count is 1", () => {
+    expect(translate("en", "chips.count", { count: 1 })).toBe("1 chip");
+    expect(translate("en", "chips.count", { count: 0 })).toBe("0 chips");
+    expect(translate("en", "chips.count", { count: 2 })).toBe("2 chips");
+    expect(translate("de", "chips.count", { count: 1 })).toBe("1 Chip");
+    expect(translate("de", "chips.count", { count: 29735 })).toBe("29735 Chips");
+    expect(translate("en", "diag.scan.found", { count: 1 })).toBe(
+      "1 pin does not follow the pulls:",
+    );
+    expect(translate("de", "diag.scan.found", { count: 1 })).toBe("1 Pin folgt den Pulls nicht:");
+  });
+
+  it("every .one key has a plural base key and the same placeholders in English and German", () => {
+    for (const lang of [en, de] as Record<string, string>[]) {
+      for (const key of Object.keys(lang).filter((k) => k.endsWith(".one"))) {
+        const base = key.slice(0, -4);
+        expect(lang[base], `${key} needs ${base}`).toBeDefined();
+        expect(placeholders(lang[key]!)).toEqual(placeholders(lang[base]!));
+      }
+    }
+    expect(
+      Object.keys(en)
+        .filter((k) => k.endsWith(".one"))
+        .sort(),
+    ).toEqual(
+      Object.keys(de)
+        .filter((k) => k.endsWith(".one"))
+        .sort(),
+    );
+  });
+});
+
+describe("self-test check kinds (shown in the user's language)", () => {
+  it("tells apart a pin that showed the wrong level, a short, and the protection", () => {
+    expect(checkKind({ id: "vpp-31", group: "vpp" })).toBe("pin");
+    expect(checkKind({ id: "logic1-20", group: "logic1" })).toBe("pin");
+    expect(checkKind({ id: "gnd-4-short-12", group: "gnd" })).toBe("short");
+    expect(checkKind({ id: "logic0-7-short-9", group: "logic0" })).toBe("short");
+    expect(checkKind({ id: "ocp-vpp", group: "ocp-vpp" })).toBe("ocp");
+    expect(checkKind({ id: "ocp-vcc", group: "ocp-vcc" })).toBe("ocp");
   });
 });

@@ -36,3 +36,12 @@ export function anomalies(
     c !== "follows" && !isNoIo(i + 1) ? [{ pin: i + 1, class: c }] : [],
   );
 }
+
+/**
+ * What kind of problem a failed self-test check is, from its id: `vpp-31` (the pin did not show the expected
+ * level), `gnd-4-short-12` (another pin showed the tested level) or `ocp-vpp` (the over-current protection).
+ */
+export function checkKind(check: { id: string; group: string }): "pin" | "short" | "ocp" {
+  if (check.group.startsWith("ocp-")) return "ocp";
+  return check.id.includes("-short-") ? "short" : "pin";
+}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Modal } from "./Modal";
 import { useT } from "../i18n/context";
 import { hasKey, type Key } from "../i18n";
+import { checkKind } from "../lib/diagnostics-view";
 import { progressPercent } from "../lib/format";
 import type { SelfTestOutcome, SelfTestReport } from "../../shared/api";
 
@@ -18,6 +19,7 @@ function Failed({ report }: { report: SelfTestReport }) {
             {t(`diag.group.${c.group}`)}
             {c.pin !== undefined ? ` · ${t("diag.pin", { pin: c.pin })}` : ""}
           </strong>{" "}
+          {t(`diag.check.${checkKind(c)}`, { pin: c.pin ?? 0 })}{" "}
           <span className="muted small">{c.message}</span>
         </li>
       ))}

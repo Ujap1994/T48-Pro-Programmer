@@ -15,7 +15,13 @@ export function pickLanguage(setting: "auto" | Lang, systemLocale: string): Lang
 
 /** Looks a key up, falls back to English, then to the key itself; fills `{name}` placeholders. */
 export function translate(lang: Lang, key: Key, params: Params = {}): string {
-  const text = catalogues[lang][key] ?? catalogues.en[key] ?? key;
+  // A text may have a singular form under "<key>.one", used when the count is exactly 1.
+  const one = params.count === 1 ? `${key}.one` : undefined;
+  const text =
+    (one !== undefined ? (catalogues[lang][one] ?? catalogues.en[one]) : undefined) ??
+    catalogues[lang][key] ??
+    catalogues.en[key] ??
+    key;
   return text.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? ""));
 }
 

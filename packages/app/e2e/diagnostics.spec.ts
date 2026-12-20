@@ -137,3 +137,16 @@ test("over-current during the self-test stops it and says what was checked befor
   await expect(dialog).toContainText("Pin 20");
   await app.close();
 });
+
+test("the self-test result is shown in German in the German interface", async () => {
+  const { app, win } = await launch({ language: "de", env: { T48_SIM_PROTECTION_BROKEN: "vpp" } });
+  await win.getByRole("tab", { name: "Diagnose" }).click();
+  await win.getByRole("button", { name: "Selbsttest…" }).click();
+  const dialog = win.getByRole("dialog", { name: "Selbsttest" });
+  await dialog.getByLabel("Der Sockel ist leer").check();
+  await dialog.getByRole("button", { name: "Selbsttest starten" }).click();
+  await expect(dialog.getByText("Der Selbsttest hat Probleme gefunden")).toBeVisible();
+  await expect(dialog).toContainText("VPP-Überstromschutz");
+  await expect(dialog).toContainText("Der Überstromschutz hat nicht reagiert");
+  await app.close();
+});

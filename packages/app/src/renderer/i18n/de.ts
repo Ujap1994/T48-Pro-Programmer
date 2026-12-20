@@ -21,6 +21,7 @@ export const de: Record<keyof typeof en, string> = {
   "chips.title": "Chip",
   "chips.search": "Chip suchen, z. B. 24LC64",
   "chips.count": "{count} Chips",
+  "chips.count.one": "{count} Chip",
   "chips.limited": "Die ersten {shown} werden angezeigt. Verfeinere die Suche für mehr.",
   "chips.none": "Kein Chip passt zur Suche.",
   "chips.manufacturer": "Hersteller",
@@ -292,6 +293,7 @@ export const de: Record<keyof typeof en, string> = {
   "diag.scan.running": "Scanne…",
   "diag.scan.clean": "Keine hängenden Pins: jeder Pin folgte dem Pull-down und dem Pull-up.",
   "diag.scan.found": "{count} Pins folgen den Pulls nicht:",
+  "diag.scan.found.one": "{count} Pin folgt den Pulls nicht:",
   "diag.scan.pin": "Pin {pin} ist {kind}",
   "diag.scan.note":
     "Das ist kein Kontakttest. Er zeigt, was die Pins tun, nicht ob ein Chip richtig sitzt. Ein Pin, der den Pulls nicht folgt, wird von etwas festgehalten: einem Kurzschluss, einer Lötbrücke oder einer getriebenen Schaltung.",
@@ -315,6 +317,9 @@ export const de: Record<keyof typeof en, string> = {
   "diag.selftest.stopped":
     "Der Selbsttest wurde angehalten: Der Programmer hat Überstrom gemeldet.",
   "diag.selftest.more": "… und {count} weitere.",
+  "diag.check.pin": "Der Pin zeigte nicht den erwarteten Pegel.",
+  "diag.check.short": "Dieser Pin zeigte ebenfalls den getesteten Pegel: Kurzschluss oder Brücke?",
+  "diag.check.ocp": "Der Überstromschutz hat nicht reagiert.",
   "diag.group.vpp": "VPP-Treiber",
   "diag.group.vcc": "VCC-Treiber",
   "diag.group.gnd": "GND-Treiber",
