@@ -1,4 +1,6 @@
 import { Cmd, Endpoint } from "../t48/commands";
+import { DiagCmd, ALL_PINS, type Rails } from "../t48/diagnostics";
+import { PinModel } from "./pins";
 import {
   DeviceBusyError,
   TransportError,
@@ -11,6 +13,10 @@ export interface SimulatorOptions {
   latencyMs?: number;
   /** Initial chip contents; shorter data is padded with 0xFF, a blank chip is all 0xFF. */
   contents?: Uint8Array;
+  /** The programmer's supply rails in volts; unset ones keep the idle readings of a real T48. */
+  rails?: Partial<Rails>;
+  /** Pins (1-based) shorted to GND or to a supply, to test the pin scan and the self-test. */
+  pins?: { stuckLow?: number[]; stuckHigh?: number[] };
   faults?: {
     /** Another program holds the interface: `open()` fails. */
     busy?: boolean;
@@ -20,7 +26,29 @@ export interface SimulatorOptions {
     unplugAfterTransfers?: number;
     /** The programmer's verify-while-writing fails at this address. */
     verifyFailAddress?: number;
+    /** The over-current protection of this rail does not react (the self-test must notice). */
+    protectionBroken?: "vpp" | "vcc";
   };
+}
+
+/** Raw ADC values of a real T48 at idle (firmware 00.1.35): VPP 11.21 V, USB 4.94 V, VCC 3.39 V, VCCIO 3.27 V. */
+const IDLE_RAILS_RAW = { vpp: 0x488, usb: 0x5e2, vcc: 0x4e4, vccio: 0x7f1 };
+const RAIL_SCALE = {
+  vpp: { mul: 0xf78, den: 0x1000, offset: 0 },
+  usb: { mul: 0xccf6, den: 0x27000, offset: 0 },
+  vcc: { mul: 0xb32e, den: 0x27000, offset: 0x14 },
+  vccio: { mul: 0x294, den: 0x1000, offset: 0 },
+} as const;
+
+/** The raw value that the reference arithmetic turns back into `volts` (as close as 16 bits allow). */
+function railRaw(rail: keyof Rails, volts: number): number {
+  const { mul, den, offset } = RAIL_SCALE[rail];
+  const hundredths = Math.round(volts * 100);
+  const estimate = Math.max(0, Math.round(((hundredths + offset) * den) / mul));
+  for (let raw = estimate - 3; raw <= estimate + 3; raw++) {
+    if (raw >= 0 && Math.floor((raw * mul) / den) - offset === hundredths) return raw;
+  }
+  return Math.min(0xffff, estimate);
 }
 
 const le16 = (b: Uint8Array, at: number): number => (b[at] ?? 0) | ((b[at + 1] ?? 0) << 8);
@@ -42,8 +70,26 @@ export class SimulatorTransport implements Transport {
   private pendingWrite: { address: number; size: number } | undefined;
   private writeStatus: { error: number; address: number; c1: number; c2: number } | undefined;
 
+  private readonly pins: PinModel;
+  private readonly driverLog: number[] = [];
+
   constructor(private readonly options: SimulatorOptions = {}) {
     this.memory = Uint8Array.from(options.contents ?? []);
+    this.pins = new PinModel({
+      stuckLow: options.pins?.stuckLow,
+      stuckHigh: options.pins?.stuckHigh,
+      protectionBroken: options.faults?.protectionBroken,
+    });
+  }
+
+  /** Every pin command (reset, pulls, drivers, outputs) received so far, in order. */
+  driverCommands(): number[] {
+    return [...this.driverLog];
+  }
+
+  /** True when no pin is driven and no pull is set. */
+  driversReset(): boolean {
+    return this.pins.clean;
   }
 
   /** True while the chip is powered (between BEGIN and END transaction). */
@@ -126,7 +172,15 @@ export class SimulatorTransport implements Transport {
       case Cmd.END_TRANSACTION:
         this.on = false;
         return;
+      case DiagCmd.MEASURE_VOLTAGES:
+        return this.queue(Endpoint.REPLY_IN, this.measureReply());
+      case DiagCmd.READ_PINS:
+        return this.queue(Endpoint.REPLY_IN, this.pinsReply());
       default:
+        if (this.pins.apply(message)) {
+          this.driverLog.push(message[0] ?? 0);
+          return;
+        }
         throw new TransportError(
           `Simulator does not implement command 0x${(message[0] ?? 0).toString(16)}.`,
         );
@@ -172,6 +226,36 @@ export class SimulatorTransport implements Transport {
     reply.set(new TextEncoder().encode("2024-01-0100:00"), 8); // date text, 16 bytes with the NUL
     reply.set([0x1a, 0x06, 0x00, 0x00, 0x01, 0x00, 0x00], 56); // supply voltage, USB speed
     return reply; // device code and serial number stay zero on purpose
+  }
+
+  private measureReply(): Uint8Array {
+    const reply = new Uint8Array(24);
+    reply.set([DiagCmd.MEASURE_VOLTAGES, 0x01, 0x10, 0x00, 0x23, 0x01, 0x07, 0x00]);
+    const rails = this.options.rails ?? {};
+    const fields = [
+      [8, "vpp"],
+      [12, "usb"],
+      [16, "vcc"],
+      [20, "vccio"],
+    ] as const;
+    for (const [at, rail] of fields) {
+      const volts = rails[rail];
+      const raw = volts === undefined ? IDLE_RAILS_RAW[rail] : railRaw(rail, volts);
+      reply[at] = raw & 0xff;
+      reply[at + 1] = (raw >>> 8) & 0xff;
+    }
+    return reply;
+  }
+
+  private pinsReply(): Uint8Array {
+    const reply = new Uint8Array(16);
+    reply.set([DiagCmd.READ_PINS, 0x00, 0x10, 0x00, 0x23, 0x01, 0x07, 0x00]);
+    const { levels, overcurrent } = this.pins.sample();
+    reply[1] = overcurrent ? 1 : 0;
+    for (let i = 0; i < ALL_PINS; i++) {
+      if (levels[i]) reply[8 + (i >> 3)] = (reply[8 + (i >> 3)] ?? 0) | (1 << (i & 7));
+    }
+    return reply;
   }
 
   private statusReply(): Uint8Array {
