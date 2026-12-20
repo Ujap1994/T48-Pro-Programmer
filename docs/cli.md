@@ -42,8 +42,8 @@ exists for several manufacturers is refused with a list of the full ids. Find id
 A profile is a small JSON file (`"schema": "t48-profile/1"`) with a chip, an action (`read`, `write` or
 `verify`) and, for write and verify, an image file: its path, size and SHA-256 at the time the profile was
 saved. The app stores its profiles in the `profiles` folder of its data folder, which the Profiles tab shows
-(by default `~/Library/Application Support/@t48/app/profiles` on macOS, `%APPDATA%\@t48\app\profiles` on
-Windows and `~/.config/@t48/app/profiles` on Linux). Any such file, or one you write yourself, can be run from
+(by default `~/Library/Application Support/T48 Pro Programmer/profiles` on macOS,
+`%APPDATA%\T48 Pro Programmer\profiles` on Windows and `~/.config/T48 Pro Programmer/profiles` on Linux). Any such file, or one you write yourself, can be run from
 the command line:
 
 ```sh

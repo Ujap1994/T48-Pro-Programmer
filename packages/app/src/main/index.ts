@@ -26,6 +26,7 @@ import {
   validateProfileCreate,
   validateSelfTestRequest,
 } from "./ipc-validate";
+import { migrateLegacyUserData } from "./migrate";
 import { ProfileService, isProfileId } from "./profiles";
 import { SettingsStore, withRecent } from "./settings";
 import { smoke } from "./smoke";
@@ -100,6 +101,14 @@ async function start(): Promise<void> {
   app.on("window-all-closed", () => app.quit());
 
   await app.whenReady();
+  // The data folder used to be named after the npm package; bring the old settings and profiles along once.
+  // (Not when a test hook chose its own folder.)
+  if (!process.env.T48_USER_DATA) {
+    await migrateLegacyUserData(
+      join(app.getPath("appData"), "@t48", "app"),
+      app.getPath("userData"),
+    ).catch(() => undefined);
+  }
   const settings = new SettingsStore(join(app.getPath("userData"), "settings.json"));
   await settings.load();
   const chips = createChipDatabase(readChipsFile(chipsPath()));

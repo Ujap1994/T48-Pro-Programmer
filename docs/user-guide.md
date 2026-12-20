@@ -276,7 +276,7 @@ succeeded.
 A profile can **never** switch a safety check off. Deleting a profile keeps its image file.
 
 **On the command line.** Profile files are plain JSON; the Profiles tab shows where they are (on macOS by
-default `~/Library/Application Support/@t48/app/profiles`). `t48 job
+default `~/Library/Application Support/T48 Pro Programmer/profiles`). `t48 job
 <file>` runs one without the app, with the same rules (see the [CLI reference](cli.md#profiles-t48-job)).
 
 ## 18. Favourites and recents
