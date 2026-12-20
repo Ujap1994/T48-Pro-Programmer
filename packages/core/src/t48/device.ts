@@ -14,6 +14,17 @@ import {
   type DeviceInfo,
   type DeviceStatus,
 } from "./commands";
+import {
+  DiagCmd,
+  MEASURE_REPLY_BYTES,
+  buildDriverRequest,
+  buildMeasureRequest,
+  buildReadPinsRequest,
+  parseMeasureReply,
+  parseReadPinsReply,
+  type PinSample,
+  type Rails,
+} from "./diagnostics";
 import { BootloaderModeError, DeviceLostError, OvercurrentError, T48Error } from "./errors";
 import type { Transport } from "../transport/transport";
 
@@ -109,6 +120,42 @@ export class T48Device {
       payload.set(data);
       await this.transport.write(Ep.DATA_OUT, payload);
     });
+  }
+
+  /** The programmer's supply rails. Passive; takes about 30 ms (the ADC conversion). */
+  async measureRails(): Promise<Rails> {
+    return this.io(async () => {
+      await this.transport.write(Ep.COMMAND_OUT, buildMeasureRequest());
+      return parseMeasureReply(await this.transport.read(Ep.REPLY_IN, MEASURE_REPLY_BYTES));
+    });
+  }
+
+  /** The level of every pin, and the programmer's over-current flag. Passive; well under a millisecond. */
+  async readPins(): Promise<PinSample> {
+    return this.io(async () => {
+      await this.transport.write(Ep.COMMAND_OUT, buildReadPinsRequest());
+      return parseReadPinsReply(await this.transport.read(Ep.REPLY_IN, 64));
+    });
+  }
+
+  /** Connects every pin to a weak pull-up or pull-down. Resistors only, nothing is driven. */
+  async setPulls(mode: "up" | "down"): Promise<void> {
+    await this.sendDriver(
+      buildDriverRequest(mode === "up" ? DiagCmd.SET_PULLUPS : DiagCmd.SET_PULLDOWNS),
+    );
+  }
+
+  /** Disconnects every pin driver and pull. */
+  async resetPinDrivers(): Promise<void> {
+    await this.sendDriver(buildDriverRequest(DiagCmd.RESET_PIN_DRIVERS));
+  }
+
+  /**
+   * Sends a pin driver request as it is. **Pin drivers connect supply rails to pins**: only the self-test may
+   * call this, and only with an empty socket.
+   */
+  async sendDriver(request: Uint8Array): Promise<void> {
+    await this.io(() => this.transport.write(Ep.COMMAND_OUT, request));
   }
 
   async close(): Promise<void> {

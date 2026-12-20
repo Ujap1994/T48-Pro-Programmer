@@ -29,6 +29,23 @@ export { decodePackage, packageLabel, type PackageInfo } from "./chips/package";
 export type { ChipEntry, ChipFilter, ChipType, SupportLevel } from "./chips/types";
 
 export { T48Device } from "./t48/device";
+export {
+  ALL_PINS,
+  DiagCmd,
+  GND_PINS,
+  VCC_PINS,
+  VPP_PINS,
+  ZIF_PINS,
+  buildDriverRequest,
+  buildMeasureRequest,
+  buildReadPinsRequest,
+  buildSetOut,
+  parseMeasureReply,
+  parseReadPinsReply,
+  type PinDriver,
+  type PinSample,
+  type Rails,
+} from "./t48/diagnostics";
 export type { DeviceInfo, DeviceStatus } from "./t48/commands";
 export {
   BootloaderModeError,
