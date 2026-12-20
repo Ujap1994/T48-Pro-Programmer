@@ -330,8 +330,9 @@ orientation check is still *not checked* (see [Safety](safety.md)).
 > any adapter first.** The dialog only enables *Run self-test* after you tick *The socket is empty*.
 
 The result lists failed checks first. If the programmer reports over-current while a pin is tested, the test stops at
-once and shows what was checked before. The self-test sends exactly the requests of the reference tool, but it has
-**not run on a real programmer yet**, so treat a failure as a hint to look, not as a verdict.
+once and shows what was checked before. The self-test sends exactly the requests of the reference tool and was run on
+one real T48 (it passed, and the programmer answered exactly as it did to the reference tool). That is one device and
+one run, so treat a failure as a hint to look, not as a verdict.
 
 On the command line: `t48 diag` and `t48 selftest --socket-empty`, see the [CLI reference](cli.md#diagnostics-t48-diag-and-t48-selftest).
 

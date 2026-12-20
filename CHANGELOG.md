@@ -21,7 +21,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   and 1 on every pin, over-current protection). It connects supply voltages to every pin, so it only runs after you
   confirm that the **socket is empty** (and refuses otherwise, in the app, the main process, the library and the
   command line). It sends exactly the 506 requests of the reference tool (checked against a recording made with the
-  reference tool and a fake USB layer, no hardware needed). It has **not been run on a real programmer yet**.
+  reference tool and a fake USB layer, then confirmed against the real reference tool on a real T48). It passed on
+  one real programmer (empty socket, 192 checks); that is one device and one run, so it stays *experimental*.
 - **Command line:** `t48 diag` (read-only; `--pulls`, `--scan`) and `t48 selftest --socket-empty`.
 - The simulator speaks the diagnostics commands, with stuck pins, a weak USB port and a broken over-current
   protection as faults.

@@ -306,7 +306,8 @@ export const en = {
   "diag.selftest": "Self-test…",
   "diag.selftest.title": "Self-test",
   "diag.selftest.experimental": "Experimental",
-  "diag.selftest.experimentalHint": "This test has not been run on a real programmer yet.",
+  "diag.selftest.experimentalHint":
+    "Run on one real T48 so far, where it passed and matched the reference tool.",
   "diag.selftest.warning":
     "The self-test connects the programmer's supply voltages to every pin of the socket, one after the other. Remove any chip and any adapter from the socket first.",
   "diag.selftest.confirm": "The socket is empty",

@@ -62,7 +62,7 @@ formats BIN, Intel HEX, S-Record. Each family enters as *Experimental* or
 ### Phase 4 — Diagnostics · `v0.4`
 - **Done in 0.4:** Diagnostics tab with the live supply rails (USB voltage judged), over-current flag, ZIF pin
   monitor with pull resistors, pin scan (stuck pins), and the empty-socket **self-test** (*experimental*: it sends
-  exactly the reference tool's requests, but has not run on a real programmer yet); `t48 diag` and `t48 selftest`.
+  exactly the reference tool's requests and passed on one real T48; one device, one run); `t48 diag` and `t48 selftest`.
 - **Still open:** chip ID auto-detection, voltage/clock settings with database limits, logic-IC test, and the
   contact / orientation check (the pin monitor is the measuring tool for designing it; it is *not* that check).
 

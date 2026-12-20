@@ -159,6 +159,13 @@ passive commands (nothing was driven), with the test chip in the socket:
 - The reference tool also switches the pull resistors (`0x31` / `0x32`, via `set_zif_direction` in the bit-banged
   PROM paths of `prom.c`) while a chip is inserted and powered. That is a lead, not a measurement of our case
   (an unpowered chip).
-- **Not yet verified on the real device:** the pull resistors with a chip inserted, and the whole self-test. The
-  self-test is labelled *experimental* until it has run on a real programmer.
+- **Measured later the same day (empty and inserted socket):**
+  - *Pin scan with the 24LC64 inserted* (pull-down, then pull-up): no stuck pins, no over-current, and independent
+    `minipro` reads of the chip before and after equal the golden dump. This is one chip on one device.
+  - *Real `minipro -t`* (traced build, **empty socket**): "Hardware test completed successfully!" in 0.9 s; the 506
+    requests it sent are **identical, byte for byte**, to the fixture made with the fake USB layer. The programmer
+    answered the pin reads with 16 bytes and set the over-current byte in exactly the two protection tests.
+  - *Our self-test* on the same programmer (empty socket): passed, 192 checks, 0 errors, 840 ms; the 506 requests
+    equal the reference sequence and **all 194 pin replies are identical** to those of the reference tool's run.
+  - The self-test stays labelled *experimental*: one device, one run.
 

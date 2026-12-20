@@ -81,7 +81,7 @@ logic 0 and 1 on every pin, and the over-current protection. **It connects suppl
 socket, so it must only be run with an empty socket (no chip, no adapter).** Without `--socket-empty` it refuses
 (exit `2`, error `SELFTEST_REFUSED`) and sends nothing. Exit codes: `0` passed, `5` some checks failed (listed in
 `failed`), `6` over-current while testing a pin (the test stops, the JSON error carries the partial `report`). The
-self-test is **experimental**: it has not been run on a real programmer yet.
+self-test is **experimental**: it passed on one real programmer (one device, one run).
 
 ### Global options
 

@@ -60,7 +60,9 @@ That would destroy a chip. So:
 - it cannot start while a chip job or the live view runs, and it always releases all pin drivers at the end, also on
   an error, a cancel or a lost connection;
 - over-current while testing a pin stops it at once;
-- it is **experimental**: it sends exactly the reference tool's requests, but it has not run on a real programmer.
+- it sends exactly the reference tool's requests, and it has been run on **one** real T48 with an empty socket (it
+  passed, and the programmer answered exactly as it did to the reference tool). That is one device and one run, so
+  treat the self-test as *experimental* until more people have run it.
 
 ## The safety checks
 

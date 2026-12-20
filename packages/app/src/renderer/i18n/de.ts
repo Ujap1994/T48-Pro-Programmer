@@ -302,7 +302,7 @@ export const de: Record<keyof typeof en, string> = {
   "diag.selftest.title": "Selbsttest",
   "diag.selftest.experimental": "Experimentell",
   "diag.selftest.experimentalHint":
-    "Dieser Test wurde noch nicht an einem echten Programmer ausgeführt.",
+    "Bisher an einem echten T48 ausgeführt, wo er bestand und mit dem Referenzwerkzeug übereinstimmte.",
   "diag.selftest.warning":
     "Der Selbsttest legt die Versorgungsspannungen des Programmers nacheinander an jeden Pin des Sockels. Nimm vorher jeden Chip und jeden Adapter aus dem Sockel.",
   "diag.selftest.confirm": "Der Sockel ist leer",
