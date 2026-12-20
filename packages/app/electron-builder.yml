@@ -30,6 +30,9 @@ mac:
   identity: "-"
   hardenedRuntime: false
   target: [dmg, zip]
+  # Universal build: the USB driver exists once per CPU (usb.darwin-arm64.node, usb.darwin-x64.node) and
+  # the right one is loaded at run time. Both stay as they are instead of being merged with lipo.
+  x64ArchFiles: "**/@node-usb/usb-darwin-*/*.node"
   artifactName: T48-Pro-Programmer-${version}-macos-${arch}.${ext}
 
 dmg:
