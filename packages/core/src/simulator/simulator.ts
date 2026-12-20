@@ -1,4 +1,6 @@
 import { Cmd, Endpoint } from "../t48/commands";
+import type { ChipEntry } from "../chips/types";
+import { idByteCount } from "../t48/chip-id";
 import { DiagCmd, ALL_PINS, type Rails } from "../t48/diagnostics";
 import { PinModel } from "./pins";
 import {
@@ -13,6 +15,8 @@ export interface SimulatorOptions {
   latencyMs?: number;
   /** Initial chip contents; shorter data is padded with 0xFF, a blank chip is all 0xFF. */
   contents?: Uint8Array;
+  /** What the programmer answers to "read the chip ID" (default: nothing, as with an empty socket). */
+  id?: { value: number; type?: number };
   /** The programmer's supply rails in volts; unset ones keep the idle readings of a real T48. */
   rails?: Partial<Rails>;
   /** Pins (1-based) shorted to GND or to a supply, to test the pin scan and the self-test. */
@@ -72,14 +76,21 @@ export class SimulatorTransport implements Transport {
 
   private readonly pins: PinModel;
   private readonly driverLog: number[] = [];
+  private idInfo: { value: number; type: number };
 
   constructor(private readonly options: SimulatorOptions = {}) {
     this.memory = Uint8Array.from(options.contents ?? []);
+    this.idInfo = { value: options.id?.value ?? 0, type: options.id?.type ?? 1 };
     this.pins = new PinModel({
       stuckLow: options.pins?.stuckLow,
       stuckHigh: options.pins?.stuckHigh,
       protectionBroken: options.faults?.protectionBroken,
     });
+  }
+
+  /** "Inserts" a chip: the simulator answers the chip ID of that chip from now on. */
+  insert(chip: ChipEntry): void {
+    this.idInfo = { value: chip.chipId, type: 1 };
   }
 
   /** Every pin command (reset, pulls, drivers, outputs) received so far, in order. */
@@ -172,6 +183,8 @@ export class SimulatorTransport implements Transport {
       case Cmd.END_TRANSACTION:
         this.on = false;
         return;
+      case Cmd.READ_ID:
+        return this.queue(Endpoint.REPLY_IN, this.idReply());
       case DiagCmd.MEASURE_VOLTAGES:
         return this.queue(Endpoint.REPLY_IN, this.measureReply());
       case DiagCmd.READ_PINS:
@@ -226,6 +239,19 @@ export class SimulatorTransport implements Transport {
     reply.set(new TextEncoder().encode("2024-01-0100:00"), 8); // date text, 16 bytes with the NUL
     reply.set([0x1a, 0x06, 0x00, 0x00, 0x01, 0x00, 0x00], 56); // supply voltage, USB speed
     return reply; // device code and serial number stay zero on purpose
+  }
+
+  private idReply(): Uint8Array {
+    const reply = new Uint8Array(32);
+    const { value, type } = this.idInfo;
+    const bytes = idByteCount(value);
+    reply[0] = type;
+    const little = type === 3 || type === 4;
+    for (let i = 0; i < bytes; i++) {
+      const byte = Math.floor(value / 2 ** (8 * (little ? i : bytes - 1 - i))) & 0xff;
+      reply[2 + i] = byte;
+    }
+    return reply;
   }
 
   private measureReply(): Uint8Array {

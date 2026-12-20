@@ -4,11 +4,13 @@ import {
   buildBeginTransaction,
   buildEndTransaction,
   buildReadBlock,
+  buildReadIdRequest,
   buildStatusRequest,
   buildVersionRequest,
   buildWriteBlock,
   parseStatus,
   parseVersionResponse,
+  READ_ID_REPLY_BYTES,
   STATUS_REPLY_BYTES,
   VERSION_REPLY_BYTES,
   type DeviceInfo,
@@ -25,6 +27,7 @@ import {
   type PinSample,
   type Rails,
 } from "./diagnostics";
+import { parseReadIdReply, type IdType } from "./chip-id";
 import { BootloaderModeError, DeviceLostError, OvercurrentError, T48Error } from "./errors";
 import type { Transport } from "../transport/transport";
 
@@ -65,6 +68,14 @@ export class T48Device {
     return this.io(async () => {
       await this.transport.write(Ep.COMMAND_OUT, buildStatusRequest());
       return parseStatus(await this.transport.read(Ep.REPLY_IN, STATUS_REPLY_BYTES));
+    });
+  }
+
+  /** The ID of the chip in the socket (the chip must be powered: inside a transaction). */
+  async readId(idBytes: number): Promise<{ type: IdType; id: number }> {
+    return this.io(async () => {
+      await this.transport.write(Ep.COMMAND_OUT, buildReadIdRequest());
+      return parseReadIdReply(await this.transport.read(Ep.REPLY_IN, READ_ID_REPLY_BYTES), idBytes);
     });
   }
 

@@ -11,6 +11,7 @@ export const Cmd = {
   BEGIN_TRANSACTION: 0x03,
   END_TRANSACTION: 0x04,
   WRITE_CODE: 0x0c,
+  READ_ID: 0x05,
   READ_CODE: 0x0d,
   REQUEST_STATUS: 0x39,
 } as const;
@@ -30,6 +31,7 @@ export const Endpoint = {
 const T48_DEVICE_TYPE = 7;
 export const VERSION_REPLY_BYTES = 80;
 export const STATUS_REPLY_BYTES = 32;
+export const READ_ID_REPLY_BYTES = 32;
 
 export interface DeviceInfo {
   model: "T48";
@@ -130,6 +132,12 @@ export function buildBeginTransaction(
 export function buildEndTransaction(): Uint8Array {
   const msg = new Uint8Array(8);
   msg[0] = Cmd.END_TRANSACTION;
+  return msg;
+}
+
+export function buildReadIdRequest(): Uint8Array {
+  const msg = new Uint8Array(8);
+  msg[0] = Cmd.READ_ID;
   return msg;
 }
 

@@ -30,6 +30,14 @@ export type { ChipEntry, ChipFilter, ChipType, SupportLevel } from "./chips/type
 
 export { T48Device } from "./t48/device";
 export {
+  ChipIdMismatchError,
+  checkChipId,
+  compareChipId,
+  idByteCount,
+  parseReadIdReply,
+  type ChipIdCheck,
+} from "./t48/chip-id";
+export {
   assessUsbVoltage,
   classifyPin,
   scanPins,

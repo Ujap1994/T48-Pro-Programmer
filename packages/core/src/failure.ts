@@ -1,5 +1,6 @@
 import { SelfTestRefusedError } from "./diagnostics/selftest";
 import { PreflightFailedError } from "./safety/checks";
+import { ChipIdMismatchError } from "./t48/chip-id";
 import {
   DeviceLostError,
   InvalidDataError,
@@ -36,6 +37,13 @@ export function describeFailure(error: unknown): Failure {
     // A self-test that stopped on over-current also carries what it had checked so far.
     const report = (error as { report?: unknown }).report;
     return { code: "OVERCURRENT", message, ...(report ? { extra: { report } } : {}) };
+  }
+  if (error instanceof ChipIdMismatchError) {
+    return {
+      code: "CHIP_ID_MISMATCH",
+      message,
+      extra: { expected: error.expected, found: error.found },
+    };
   }
   if (error instanceof SelfTestRefusedError) return { code: "SELFTEST_REFUSED", message };
   if (error instanceof JobAbortedError) return { code: "ABORTED", message };
