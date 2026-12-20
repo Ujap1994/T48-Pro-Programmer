@@ -7,6 +7,16 @@ cd "$(dirname "$0")/../../packages/app/release"
 failed=0
 fail() { echo "::error::$*"; failed=1; }
 
+# True when the output of the command contains the text. The output is collected first: with
+# "grep -q" in a pipe, grep stops at the first match, the writer gets SIGPIPE, and "pipefail" would
+# report a failure although the text is there.
+output_has() {
+  local needle="$1" out
+  shift
+  out="$("$@" 2>/dev/null)" || return 1
+  grep -q -- "$needle" <<<"$out"
+}
+
 # The one file matching *$1 (relative to the release folder); empty when there is none.
 pick() { ls T48-Pro-Programmer-*"$1" 2>/dev/null | head -1; }
 need() {
@@ -23,7 +33,7 @@ case "$1" in
       echo "universal executable architectures: $archs"
       case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) fail "the universal app is not a universal binary ($archs)";; esac
       for n in usb.darwin-arm64.node usb.darwin-x64.node; do
-        find "$app" -name "$n" | grep -q . || fail "the universal app lacks the USB driver $n"
+        output_has "$n" find "$app" -name "$n" || fail "the universal app lacks the USB driver $n"
       done
     fi
     ;;
@@ -36,15 +46,15 @@ case "$1" in
     udev="60-t48-programmer.rules"
     if [ -n "$deb" ] && command -v dpkg-deb >/dev/null; then
       [ "$(dpkg-deb -f "$deb" Package)" = "t48-pro-programmer" ] || fail "deb: wrong package name"
-      dpkg-deb -c "$deb" | grep -q "$udev" || fail "deb: the udev rule is missing"
+      output_has "$udev" dpkg-deb -c "$deb" || fail "deb: the udev rule is missing"
     fi
     if [ -n "$rpmf" ] && command -v rpm >/dev/null; then
       [ "$(rpm -qp --qf '%{NAME}' "$rpmf" 2>/dev/null)" = "t48-pro-programmer" ] || fail "rpm: wrong package name"
-      rpm -qpl "$rpmf" 2>/dev/null | grep -q "$udev" || fail "rpm: the udev rule is missing"
+      output_has "$udev" rpm -qpl "$rpmf" || fail "rpm: the udev rule is missing"
     fi
     if [ -n "$pac" ] && command -v bsdtar >/dev/null; then
-      bsdtar -xOf "$pac" .PKGINFO 2>/dev/null | grep -qx "pkgname = t48-pro-programmer" || fail "pacman: wrong package name"
-      bsdtar -tf "$pac" 2>/dev/null | grep -q "$udev" || fail "pacman: the udev rule is missing"
+      output_has "pkgname = t48-pro-programmer" bsdtar -xOf "$pac" .PKGINFO || fail "pacman: wrong package name"
+      output_has "$udev" bsdtar -tf "$pac" || fail "pacman: the udev rule is missing"
     fi
     ;;
   *) fail "unknown platform '$1'";;

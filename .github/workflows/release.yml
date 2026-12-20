@@ -36,18 +36,23 @@ jobs:
         include:
           - { name: macos-arm64, os: macos-latest, args: "--mac dmg zip --arm64" }
           - { name: macos-x64, os: macos-15-intel, args: "--mac dmg zip --x64" }
+          - {
+              name: macos-universal,
+              os: macos-latest,
+              args: "--mac dmg zip --universal",
+              universal: "true",
+            }
           - { name: windows-x64, os: windows-latest, args: "--win nsis portable --x64" }
           - { name: windows-arm64, os: windows-11-arm, args: "--win nsis portable --arm64" }
           - {
               name: linux-x64,
               os: ubuntu-latest,
-              args: "--linux AppImage deb tar.gz --x64",
-              extra_args: "--linux rpm pacman --x64",
+              args: "--linux AppImage deb rpm pacman tar.gz --x64",
             }
           - {
               name: linux-arm64,
               os: ubuntu-24.04-arm,
-              args: "--linux AppImage deb tar.gz --arm64",
+              args: "--linux AppImage deb rpm pacman tar.gz --arm64",
               system_fpm: "true",
             }
     steps:
@@ -68,6 +73,18 @@ jobs:
           sudo gem install fpm --no-document
           echo "USE_SYSTEM_FPM=true" >> "$GITHUB_ENV"
       - run: npm ci
+      - name: USB driver for the other architecture (universal macOS build)
+        if: matrix.universal == 'true'
+        shell: bash
+        run: |
+          # npm only installs the driver of the runner's own CPU. A universal app needs both.
+          v="$(node -p "require('./node_modules/usb/package.json').version")"
+          cd "$(mktemp -d)"
+          npm pack "@node-usb/usb-darwin-x64@$v" --silent
+          dest="$GITHUB_WORKSPACE/node_modules/@node-usb/usb-darwin-x64"
+          mkdir -p "$dest"
+          tar -xzf node-usb-usb-darwin-x64-"$v".tgz --strip-components=1 -C "$dest"
+          ls "$dest"
       - name: Download the Electron binary (npm does not run its install script)
         run: node node_modules/electron/install.js
       - run: npm run build -w @t48/app

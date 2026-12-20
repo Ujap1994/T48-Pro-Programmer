@@ -56,8 +56,19 @@ linux:
   target: [AppImage, deb, rpm, pacman, tar.gz]
   artifactName: T48-Pro-Programmer-${version}-linux-${arch}.${ext}
 
+# Package names must be plain lower-case words: rpm and pacman reject the product name with spaces.
 # The udev rule lets the logged-in user access the programmer without root.
-# (deb only for now; rpm and pacman users install the rule from packaging/linux by hand.)
 deb:
+  packageName: t48-pro-programmer
+  fpm:
+    - ../../packaging/linux/60-t48-programmer.rules=/usr/lib/udev/rules.d/60-t48-programmer.rules
+
+rpm:
+  packageName: t48-pro-programmer
+  fpm:
+    - ../../packaging/linux/60-t48-programmer.rules=/usr/lib/udev/rules.d/60-t48-programmer.rules
+
+pacman:
+  packageName: t48-pro-programmer
   fpm:
     - ../../packaging/linux/60-t48-programmer.rules=/usr/lib/udev/rules.d/60-t48-programmer.rules
