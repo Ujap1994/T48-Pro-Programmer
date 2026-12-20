@@ -271,6 +271,10 @@ function Main({
       })();
     });
 
+  /** Remembers how a profile run ended; a Profiles tab that is already open reloads when it is written. */
+  const recordRun = (id: string, ok: boolean): void =>
+    void api.profiles.markRun(id, ok).then(() => setProfilesRev((n) => n + 1));
+
   /** Runs a stored profile: the same flow as by hand, nothing is skipped. */
   const runProfile = async (id: string): Promise<void> => {
     if (running.current) return;
@@ -344,7 +348,7 @@ function Main({
           profile.action === "read"
             ? { kind: "read", chipId: target.id }
             : { kind: "verify", chipId: target.id, data: data ?? new Uint8Array() };
-        void api.profiles.markRun(view.id, await run(spec, target));
+        recordRun(view.id, await run(spec, target));
       })();
     });
   };
@@ -549,7 +553,7 @@ function Main({
             setConfirm(undefined);
             setProfileRun(undefined);
             void run({ kind: "write", chipId: chip.id, data: buffer.data }).then((ok) => {
-              if (from) void api.profiles.markRun(from.id, ok);
+              if (from) recordRun(from.id, ok);
             });
           }}
         />
