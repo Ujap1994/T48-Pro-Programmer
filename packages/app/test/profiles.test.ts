@@ -18,8 +18,9 @@ let root: string;
 let profilesDir: string;
 let picks: { open: (string | null)[]; save: (string | null)[]; suggested: string[] };
 
-function service(): ProfileService {
+function service(maxImageBytes?: number): ProfileService {
   return new ProfileService({
+    maxImageBytes,
     dir: profilesDir,
     chips: db,
     pickOpenPath: async () => picks.open.shift() ?? null,
@@ -131,6 +132,18 @@ describe("ProfileService.create", () => {
     expect(await stored()).toEqual([]);
   });
 
+  it("answers a file that cannot be read or is too large with a message instead of failing", async () => {
+    picks.open.push(root); // a folder, not a file
+    expect(
+      await service().create({ name: "x", chipId: LC64, action: "write", source: "pick" }),
+    ).toMatchObject({ ok: false, code: "FILE_UNREADABLE" });
+    picks.open.push(await file("big.bin", new Uint8Array(100)));
+    expect(
+      await service(50).create({ name: "x", chipId: LC64, action: "write", source: "pick" }),
+    ).toMatchObject({ ok: false, code: "IMAGE_TOO_LARGE" });
+    expect(await stored()).toEqual([]);
+  });
+
   it("refuses an image of the wrong size, and a cancelled dialog", async () => {
     picks.open.push(await file("small.bin", new Uint8Array(100)));
     expect(
@@ -223,6 +236,14 @@ describe("ProfileService: list, load, repair", () => {
     await writeFile(path, new Uint8Array(100));
     const loaded = await service().load(id);
     expect(loaded?.view).toMatchObject({ image: "changed", problem: { code: "SIZE_MISMATCH" } });
+  });
+
+  it("a file that grew beyond the limit is reported, not read, and cannot be run", async () => {
+    const { id, path } = await created();
+    await writeFile(path, new Uint8Array(9000));
+    const loaded = await service(8192).load(id);
+    expect(loaded?.view).toMatchObject({ image: "toolarge", problem: { code: "IMAGE_TOO_LARGE" } });
+    expect(loaded?.data).toBeUndefined();
   });
 
   it("accept adopts a changed image: the new hash is stored", async () => {

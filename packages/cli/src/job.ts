@@ -67,6 +67,12 @@ export async function prepareJob(
       `The image file "${profile.image.path}" of this profile is missing.`,
     );
   }
+  if (checked.status === "toolarge") {
+    throw new ProfileProblem(
+      "IMAGE_TOO_LARGE",
+      `The image file "${profile.image.path}" is too large (${checked.size} bytes).`,
+    );
+  }
   if (checked.status === "changed" && !options.acceptChanged) {
     throw new ProfileProblem(
       "PROFILE_IMAGE_CHANGED",

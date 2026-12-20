@@ -116,6 +116,23 @@ describe("image checks", () => {
     expect((await checkImage(relative, join(dir, "elsewhere"))).status).toBe("missing");
   });
 
+  it("refuses to read a file above the size limit, when describing and when checking", async () => {
+    const file = join(dir, "big.bin");
+    await writeFile(file, new Uint8Array(11));
+    await expect(describeImage(file, 10)).rejects.toMatchObject({ code: "IMAGE_TOO_LARGE" });
+    expect((await describeImage(file, 11)).image.size).toBe(11);
+    const stored = { path: file, size: 11, sha256: sha(new Uint8Array(11)) };
+    expect(await checkImage(stored, undefined, 10)).toEqual({ status: "toolarge", size: 11 });
+    expect((await checkImage(stored, undefined, 11)).status).toBe("ok");
+  });
+
+  it("describeImage names the problem for a file that cannot be read", async () => {
+    await expect(describeImage(join(dir, "nope.bin"))).rejects.toMatchObject({
+      code: "FILE_UNREADABLE",
+    });
+    await expect(describeImage(dir)).rejects.toMatchObject({ code: "FILE_UNREADABLE" });
+  });
+
   it("a folder where the image should be counts as missing", async () => {
     expect(await checkImage({ path: dir, size: 1, sha256: "a".repeat(64) })).toEqual({
       status: "missing",

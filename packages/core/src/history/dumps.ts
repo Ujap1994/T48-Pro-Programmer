@@ -1,5 +1,5 @@
 import { mkdir, readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { ChipEntry } from "../chips/types";
 import { hash } from "../tools/checksum";
 import { dumpFileName } from "./names";
@@ -105,6 +105,22 @@ async function fileSize(path: string): Promise<number | undefined> {
  * file name), and the sidecar never names a path, so a tampered sidecar cannot point elsewhere.
  */
 export class DumpHistory {
+  private static readonly instances = new Map<string, DumpHistory>();
+
+  /**
+   * One instance per folder: the lock that serialises changes is per instance, so everything in
+   * this process that works on the same folder should go through the same one.
+   */
+  static shared(dir: string): DumpHistory {
+    const key = resolve(dir);
+    let history = DumpHistory.instances.get(key);
+    if (!history) {
+      history = new DumpHistory(dir);
+      DumpHistory.instances.set(key, history);
+    }
+    return history;
+  }
+
   private tail: Promise<unknown> = Promise.resolve();
 
   constructor(readonly dir: string) {}

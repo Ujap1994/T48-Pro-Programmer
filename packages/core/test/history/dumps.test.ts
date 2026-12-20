@@ -132,6 +132,11 @@ describe("DumpHistory", () => {
     await expect(history.read(record.id)).rejects.toBeInstanceOf(DumpNotFoundError);
   });
 
+  it("shares one instance (and so one lock) per folder", () => {
+    expect(DumpHistory.shared(dir)).toBe(DumpHistory.shared(join(dir, ".")));
+    expect(DumpHistory.shared(dir)).not.toBe(DumpHistory.shared(join(dir, "other")));
+  });
+
   it("returns an empty list for a folder that does not exist", async () => {
     expect(await new DumpHistory(join(dir, "nope")).list()).toEqual([]);
   });

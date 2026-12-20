@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLang, useT } from "../i18n/context";
 import { formatBytes } from "../lib/format";
+import { baseName } from "../lib/paths";
 import { ConfirmDeleteProfile, RenameProfileDialog } from "./ProfileDialogs";
 import type { ChipEntry, ProfileView } from "../../shared/api";
 
 const api = window.t48;
-
-/** The last part of a path, whichever separator the system uses. */
-export const baseName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
 
 export function Profiles(props: {
   onNew: () => void;
@@ -48,6 +46,7 @@ export function Profiles(props: {
         expected: chips.get(view.profile.chipId)?.codeSize ?? 0,
       });
     }
+    if (problem.code === "IMAGE_TOO_LARGE") return t("profiles.problem.tooLarge");
     return problem.code === "UNKNOWN_CHIP" ? t("error.UNKNOWN_CHIP") : t("error.UNSUPPORTED_CHIP");
   };
 

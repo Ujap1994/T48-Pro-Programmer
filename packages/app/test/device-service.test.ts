@@ -279,6 +279,15 @@ describe("DeviceService: dump history", () => {
     expect(older[0]).toBe(1);
   });
 
+  it("never touches the chip when the backup before a write cannot be saved", async () => {
+    const blocker = join(dir, "not-a-folder");
+    await writeFile(blocker, "x");
+    const { service: s, sim } = historyService({ folder: join(blocker, "backups") });
+    const outcome = await write(s, marker);
+    expect(outcome.ok).toBe(false);
+    expect(sim.contents().every((b) => b === 0xff)).toBe(true);
+  });
+
   it("leaves the backup of a write in the history, with the chip id", async () => {
     const { service: s } = historyService({});
     const outcome = await write(s, marker);

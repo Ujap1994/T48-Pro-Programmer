@@ -117,7 +117,19 @@ export class SettingsStore {
     await this.update({ skippedVersions: [...this.current.skippedVersions, version] });
   }
 
-  private async save(): Promise<void> {
+  /** Saves one after the other, always the latest state, so overlapping updates cannot collide. */
+  private saving: Promise<void> = Promise.resolve();
+
+  private save(): Promise<void> {
+    const run = this.saving.then(
+      () => this.write(),
+      () => this.write(),
+    );
+    this.saving = run.catch(() => undefined);
+    return run;
+  }
+
+  private async write(): Promise<void> {
     await mkdir(dirname(this.file), { recursive: true });
     const temp = `${this.file}.tmp`;
     await writeFile(temp, JSON.stringify(this.current, null, 2));

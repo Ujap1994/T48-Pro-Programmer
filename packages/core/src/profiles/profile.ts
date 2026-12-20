@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { checkWriteSize } from "../chips/database";
 import type { ChipEntry } from "../chips/types";
@@ -25,8 +25,15 @@ export interface Profile {
   lastRun?: { at: string; ok: boolean };
 }
 
+/** The most an image file may have: far above every chip this version can program. */
+export const MAX_IMAGE_BYTES = 64 * 1024 * 1024;
+
 export class ProfileError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** `PROFILE_INVALID`, `FILE_UNREADABLE` or `IMAGE_TOO_LARGE`. */
+    readonly code: string = "PROFILE_INVALID",
+  ) {
     super(message);
     this.name = "ProfileError";
   }
@@ -96,28 +103,59 @@ export function serializeProfile(profile: Profile): string {
   return `${JSON.stringify(profile, null, 2)}\n`;
 }
 
-/** Reads a file and describes it for a profile. */
+/** The size of a regular file, or `undefined` when it is not there, not a file, or not readable. */
+async function fileSize(path: string): Promise<number | undefined> {
+  try {
+    const info = await stat(path);
+    return info.isFile() ? info.size : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Reads a file and describes it for a profile. Refuses what cannot be read and what is too large. */
 export async function describeImage(
   path: string,
+  maxBytes = MAX_IMAGE_BYTES,
 ): Promise<{ image: ProfileImage; data: Uint8Array }> {
-  const data = new Uint8Array(await readFile(path));
+  const size = await fileSize(path);
+  if (size === undefined) throw new ProfileError("The file cannot be read.", "FILE_UNREADABLE");
+  if (size > maxBytes)
+    throw new ProfileError(`The file is larger than ${maxBytes} bytes.`, "IMAGE_TOO_LARGE");
+  let data: Uint8Array;
+  try {
+    data = new Uint8Array(await readFile(path));
+  } catch {
+    throw new ProfileError("The file cannot be read.", "FILE_UNREADABLE");
+  }
   return { image: { path, size: data.length, sha256: hash("sha256", data) }, data };
 }
 
 export type ImageCheck =
-  { status: "ok" | "changed"; data: Uint8Array; sha256: string } | { status: "missing" };
+  | { status: "ok" | "changed"; data: Uint8Array; sha256: string }
+  | { status: "toolarge"; size: number }
+  | { status: "missing" };
 
 /**
  * Looks at the image as it is now. `changed` means the file exists but is not what the profile
  * was saved with; nothing is written for a changed or missing image without a decision.
+ * A file above `maxBytes` is not read at all (`toolarge`).
  * A relative path is resolved against `baseDir` (the folder of the profile file).
  */
-export async function checkImage(image: ProfileImage, baseDir?: string): Promise<ImageCheck> {
+export async function checkImage(
+  image: ProfileImage,
+  baseDir?: string,
+  maxBytes = MAX_IMAGE_BYTES,
+): Promise<ImageCheck> {
+  const path = resolve(baseDir ?? process.cwd(), image.path);
+  const size = await fileSize(path);
+  if (size === undefined) return { status: "missing" }; // not there, a folder, or not readable
+  if (size > maxBytes) return { status: "toolarge", size };
   let data: Uint8Array;
   try {
-    data = new Uint8Array(await readFile(resolve(baseDir ?? process.cwd(), image.path)));
+    data = new Uint8Array(await readFile(path));
   } catch {
-    return { status: "missing" }; // not there, a folder, or not readable
+    return { status: "missing" };
   }
   const sha256 = hash("sha256", data);
   return { status: sha256 === image.sha256 ? "ok" : "changed", data, sha256 };

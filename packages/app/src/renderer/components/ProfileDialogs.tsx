@@ -36,18 +36,23 @@ export function NewProfileDialog(props: {
     if (!props.chip) return;
     setBusy(true);
     setError(undefined);
-    const result = await api.profiles.create({
-      name,
-      chipId: props.chip.id,
-      action,
-      source: needsImage ? source : "none",
-      ...(needsImage && source === "buffer"
-        ? { data: props.editorData, suggestedName: props.fileName || "image.bin" }
-        : {}),
-    });
-    setBusy(false);
-    if (result.ok) props.onCreated();
-    else if (result.code !== "CANCELLED") setError(createError(t, result.code, result.message));
+    try {
+      const result = await api.profiles.create({
+        name,
+        chipId: props.chip.id,
+        action,
+        source: needsImage ? source : "none",
+        ...(needsImage && source === "buffer"
+          ? { data: props.editorData, suggestedName: props.fileName || "image.bin" }
+          : {}),
+      });
+      if (result.ok) props.onCreated();
+      else if (result.code !== "CANCELLED") setError(createError(t, result.code, result.message));
+    } catch {
+      setError(t("profiles.new.failed"));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

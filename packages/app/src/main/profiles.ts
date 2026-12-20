@@ -7,6 +7,7 @@ import {
   checkProfileForChip,
   checkWriteSize,
   describeImage,
+  ProfileError,
   parseProfile,
   serializeProfile,
   type ChipDatabase,
@@ -39,6 +40,8 @@ export interface ProfileServiceDeps {
   /** Shows the "save file" dialog; `null` when cancelled. */
   pickSavePath(suggestedName: string): Promise<string | null>;
   now?(): Date;
+  /** Largest image file that is read at all (default: the core's limit). */
+  maxImageBytes?: number;
 }
 
 const fail = (code: string, message: string): ProfileCreateResult => ({ ok: false, code, message });
@@ -77,14 +80,18 @@ export class ProfileService {
     profile: Profile,
     checked?: ImageCheck,
   ): Promise<{ view: ProfileView; checked?: ImageCheck }> {
-    const state = profile.image ? (checked ?? (await checkImage(profile.image))) : undefined;
+    const state = profile.image
+      ? (checked ?? (await checkImage(profile.image, undefined, this.deps.maxImageBytes)))
+      : undefined;
     const chip = this.deps.chips.get(profile.chipId);
     let problem: ProfileView["problem"];
     if (!chip) {
       problem = { code: "UNKNOWN_CHIP", message: `Unknown chip "${profile.chipId}".` };
+    } else if (state?.status === "toolarge") {
+      problem = { code: "IMAGE_TOO_LARGE", message: "The image file is too large." };
     } else {
       const actual =
-        profile.image && state && state.status !== "missing"
+        profile.image && state && (state.status === "ok" || state.status === "changed")
           ? { ...profile, image: { ...profile.image, size: state.data.length } }
           : profile;
       const verdict = checkProfileForChip(actual, chip);
@@ -140,7 +147,9 @@ export class ProfileService {
       if (request.source === "pick") {
         const path = await this.deps.pickOpenPath();
         if (!path) return fail("CANCELLED", "No file was chosen.");
-        profile.image = (await describeImage(path)).image;
+        const described = await this.describe(path);
+        if ("failure" in described) return described.failure;
+        profile.image = described.image;
       } else if (request.source === "buffer") {
         if (!(request.data instanceof Uint8Array))
           return fail("INVALID_REQUEST", "The data must be a byte array.");
@@ -148,8 +157,14 @@ export class ProfileService {
         if (!fit.ok) return fail("SIZE_MISMATCH", fit.reason);
         const path = await this.deps.pickSavePath(basename(request.suggestedName ?? "image.bin"));
         if (!path) return fail("CANCELLED", "No file was chosen.");
-        await writeFile(path, request.data);
-        profile.image = (await describeImage(path)).image;
+        try {
+          await writeFile(path, request.data);
+        } catch {
+          return fail("FILE_UNREADABLE", "The file could not be written.");
+        }
+        const described = await this.describe(path);
+        if ("failure" in described) return described.failure;
+        profile.image = described.image;
       } else {
         return fail("INVALID_REQUEST", `A ${request.action} profile needs an image file.`);
       }
@@ -161,11 +176,25 @@ export class ProfileService {
     return { ok: true, id };
   }
 
+  /** Reads and describes a file; a problem becomes a result, not an exception. */
+  private async describe(
+    path: string,
+  ): Promise<{ image: NonNullable<Profile["image"]> } | { failure: ProfileCreateResult }> {
+    try {
+      return { image: (await describeImage(path, this.deps.maxImageBytes)).image };
+    } catch (error) {
+      if (error instanceof ProfileError) return { failure: fail(error.code, error.message) };
+      throw error;
+    }
+  }
+
   async load(id: string): Promise<{ view: ProfileView; data?: Uint8Array } | null> {
     const profile = await this.read(id);
     if (!profile) return null;
     const { view, checked } = await this.view(id, profile);
-    return checked && checked.status !== "missing" ? { view, data: checked.data } : { view };
+    return checked && (checked.status === "ok" || checked.status === "changed")
+      ? { view, data: checked.data }
+      : { view };
   }
 
   /** The user agreed to use the file as it is now. */
@@ -173,7 +202,7 @@ export class ProfileService {
     const profile = await this.read(id);
     if (!profile) return null;
     if (profile.image) {
-      const checked = await checkImage(profile.image);
+      const checked = await checkImage(profile.image, undefined, this.deps.maxImageBytes);
       if (checked.status === "changed") {
         profile.image = {
           path: profile.image.path,
@@ -192,8 +221,11 @@ export class ProfileService {
     if (!profile?.image) return null;
     const path = await this.deps.pickOpenPath();
     if (path) {
-      profile.image = (await describeImage(path)).image;
-      await this.save(id, profile);
+      const described = await this.describe(path);
+      if ("image" in described) {
+        profile.image = described.image;
+        await this.save(id, profile);
+      }
     }
     return (await this.view(id, profile)).view;
   }

@@ -1076,7 +1076,8 @@ table.inspector td {
 .image-state.changed {
   color: var(--warn);
 }
-.image-state.missing {
+.image-state.missing,
+.image-state.toolarge {
   color: var(--bad);
 }
 .choices {

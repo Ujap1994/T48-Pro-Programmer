@@ -11,6 +11,7 @@ import {
 import { buildInsertionSvg, insertionKind } from "../src/renderer/lib/insertion";
 import { MAX_FAVORITES, filterChips, toggleFavorite } from "../src/renderer/lib/chip-lists";
 import { formatAddress, shortHash, summariseDiff } from "../src/renderer/lib/history-view";
+import { baseName } from "../src/renderer/lib/paths";
 
 const placeholders = (text: string): string[] =>
   [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();
@@ -253,5 +254,14 @@ describe("history view helpers", () => {
     expect(shortHash("a1b2c3d4e5f6".padEnd(64, "0"))).toBe("a1b2c3d4");
     expect(shortHash(null)).toBe("—");
     expect(formatAddress(31)).toBe("0x0000001F");
+  });
+});
+
+describe("baseName (paths shown in the profile list)", () => {
+  it("takes the last part of a path with either separator", () => {
+    expect(baseName("/Users/someone/fw/clock.bin")).toBe("clock.bin");
+    expect(baseName("C:\\Users\\someone\\fw\\clock.bin")).toBe("clock.bin");
+    expect(baseName("clock.bin")).toBe("clock.bin");
+    expect(baseName("")).toBe("");
   });
 });

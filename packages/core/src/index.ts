@@ -66,6 +66,7 @@ export {
 } from "./history/dumps";
 export {
   PROFILE_SCHEMA,
+  MAX_IMAGE_BYTES,
   ProfileError,
   checkImage,
   checkProfileForChip,

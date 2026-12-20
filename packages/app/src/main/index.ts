@@ -234,7 +234,7 @@ function registerIpc(
   ipcMain.handle(CH.jobCancel, () => service.cancel());
   // The history is the backup folder. The renderer names a dump by id only; the path is made here.
   const history = (): DumpHistory =>
-    new DumpHistory(settings.get().backupDir ?? defaultBackupDir());
+    DumpHistory.shared(settings.get().backupDir ?? defaultBackupDir());
   ipcMain.handle(CH.historyList, () => history().list());
   ipcMain.handle(CH.historyRead, async (_e, raw: unknown) => {
     const id = validateDumpId(raw);

@@ -11,7 +11,7 @@ import { Calculator } from "./components/Calculator";
 import { Editor } from "./components/Editor";
 import { History } from "./components/History";
 import { ChangedImageDialog, NewProfileDialog } from "./components/ProfileDialogs";
-import { Profiles, baseName } from "./components/Profiles";
+import { Profiles } from "./components/Profiles";
 import { Registers } from "./components/Registers";
 import { Tabs, type TabId } from "./components/Tabs";
 import { ChipDetail } from "./components/ChipDetail";
@@ -22,6 +22,7 @@ import { I18nProvider, useT } from "./i18n/context";
 import { hasKey, pickLanguage, type Key } from "./i18n";
 import { filterChips, toggleFavorite } from "./lib/chip-lists";
 import { formatBytes } from "./lib/format";
+import { baseName } from "./lib/paths";
 import { saveName } from "./lib/save-name";
 import type {
   AppSettings,
@@ -287,11 +288,13 @@ function Main({
               bytes: data?.length ?? view.profile.image?.size ?? 0,
               expected: known?.codeSize ?? 0,
             })
-          : t(
-              view.problem.code === "UNKNOWN_CHIP"
-                ? "error.UNKNOWN_CHIP"
-                : "error.UNSUPPORTED_CHIP",
-            );
+          : view.problem.code === "IMAGE_TOO_LARGE"
+            ? t("profiles.problem.tooLarge")
+            : t(
+                view.problem.code === "UNKNOWN_CHIP"
+                  ? "error.UNKNOWN_CHIP"
+                  : "error.UNSUPPORTED_CHIP",
+              );
       return fail(t("profiles.error.problem", { reason }));
     }
     if (view.image === "missing" || (view.profile.action !== "read" && !data))

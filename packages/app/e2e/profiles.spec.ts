@@ -217,3 +217,22 @@ test("the Chip tab can save the data in the editor as a profile", async () => {
   expect([...(await readFile(target))]).toEqual([...marker]);
   await app.close();
 });
+
+test("a file that cannot be read gives a message and keeps the dialog open", async () => {
+  const s = await launch();
+  const { win, app } = s;
+  await selectChip(win, "24LC64");
+  await profilesTab(win).click();
+  await win.getByRole("button", { name: "New profile…" }).click();
+  const dialog = win.getByRole("dialog", { name: "New profile" });
+  await dialog.getByLabel("Name").fill("Broken");
+  await dialog.getByRole("radio", { name: "Write file to chip" }).check();
+  await stubOpenDialog(app, tmpdir()); // a folder, not a file
+  await dialog.getByRole("radio", { name: "Choose a file…" }).check();
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await expect(dialog).toContainText("The file could not be read.");
+  await expect(dialog.getByRole("button", { name: "Create" })).toBeEnabled();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(rows(win)).toHaveCount(0);
+  await app.close();
+});

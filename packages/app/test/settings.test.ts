@@ -99,6 +99,23 @@ describe("SettingsStore", () => {
     expect(store.get().language).toBe("auto");
   });
 
+  it("keeps every change when several updates arrive at the same time", async () => {
+    const store = new SettingsStore(file);
+    await store.load();
+    await Promise.all([
+      store.update({ language: "de" }),
+      store.update({ updateCheck: false }),
+      store.update({ historyKeepReads: 7 }),
+      store.update({ favoriteChips: ["A/B"] }),
+    ]);
+    expect(await new SettingsStore(file).load()).toMatchObject({
+      language: "de",
+      updateCheck: false,
+      historyKeepReads: 7,
+      favoriteChips: ["A/B"],
+    });
+  });
+
   it("defaults: keep 50 reads, no favourites, no recents", async () => {
     expect(DEFAULT_SETTINGS).toMatchObject({
       historyKeepReads: 50,

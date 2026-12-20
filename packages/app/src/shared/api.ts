@@ -75,7 +75,7 @@ export interface ProfileView {
   id: string;
   profile: Profile;
   /** The image file as it is now compared with what the profile was saved with. */
-  image: "none" | "ok" | "changed" | "missing";
+  image: "none" | "ok" | "changed" | "missing" | "toolarge";
   /** Why the profile cannot be run (unknown chip, listed-only chip, wrong size). */
   problem?: { code: string; message: string };
 }

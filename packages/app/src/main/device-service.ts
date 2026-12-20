@@ -163,7 +163,7 @@ export class DeviceService {
   ): Promise<{ saved?: { id: string; duplicate: boolean }; saveError?: string }> {
     const keep = this.deps.keepReads?.() ?? DEFAULT_KEEP_READS;
     if (keep <= 0) return {};
-    const history = new DumpHistory(this.deps.backupDir());
+    const history = DumpHistory.shared(this.deps.backupDir());
     try {
       const { record, duplicate } = await history.add({
         chip,

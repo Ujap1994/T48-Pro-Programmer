@@ -25,6 +25,6 @@ export async function saveBackup(
   data: Uint8Array,
   now: Date,
 ): Promise<SavedBackup> {
-  const { record } = await new DumpHistory(dir).add({ chip, kind: "backup", data, now });
+  const { record } = await DumpHistory.shared(dir).add({ chip, kind: "backup", data, now });
   return { path: join(dir, record.fileName), fileName: record.fileName, id: record.id };
 }
