@@ -36,6 +36,23 @@ with the chip, the time, the size, the SHA-256 and your note (it never contains 
 (and `t48 job`) refuses to use it until you say so; a profile cannot disable any safety check, and a chip that
 cannot be programmed yet is refused.
 
+## Diagnostics and the self-test
+
+The **live view** and the **pin scan** only read: supply rails and pin levels, optionally with pull resistors. They
+connect no supply to any pin. They are safe with a chip in the socket, but they are **not a contact or orientation
+check**: they show what the pins do, never whether a chip sits correctly.
+
+The **self-test is different**: it connects the programmer's supply rails (at idle about 11 V on the VPP rail) to
+every pin of the socket, one after the other, and even tests the over-current protection by a deliberate short.
+That would destroy a chip. So:
+
+- it runs **only after you confirm that the socket is empty** (no chip, no adapter); without the confirmation
+  every layer refuses and nothing is sent (the dialog, the main process, the library, `t48 selftest --socket-empty`);
+- it cannot start while a chip job or the live view runs, and it always releases all pin drivers at the end, also on
+  an error, a cancel or a lost connection;
+- over-current while testing a pin stops it at once;
+- it is **experimental**: it sends exactly the reference tool's requests, but it has not run on a real programmer.
+
 ## The safety checks
 
 | Check | What it does | Status |

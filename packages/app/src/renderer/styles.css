@@ -1098,9 +1098,25 @@ table.inspector td {
   flex-direction: column;
   gap: 8px;
 }
+.diag-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: start;
+}
+.diag-main,
+.diag-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.diag-side {
+  max-width: 280px;
+}
 .rails {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 10px;
 }
 .rail {

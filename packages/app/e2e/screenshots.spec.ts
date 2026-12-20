@@ -149,4 +149,20 @@ test("documentation screenshots", async () => {
 
   await app.close();
   server.close();
+
+  // ---- Diagnostics (a second instance with two shorted pins, so the scan has something to show) ----
+  const diag = await launch({ env: { T48_SIM_STUCK_LOW: "5", T48_SIM_STUCK_HIGH: "9" } });
+  await diag.win.emulateMedia({ colorScheme: "dark" });
+  await diag.win.getByRole("tab", { name: "Diagnostics" }).click();
+  await diag.win.getByRole("button", { name: "Start live view" }).click();
+  await diag.win.getByRole("radio", { name: "Pull-up" }).check();
+  await diag.win.locator('.rail[data-rail="usb"] .verdict').waitFor();
+  await diag.win.getByRole("button", { name: "Scan pins" }).click();
+  await diag.win.locator(".scan-result").waitFor();
+  await diag.win.locator(".zif .pin[data-pin='20'][data-level='high']").waitFor();
+  await shot(diag.win, "16-diagnostics.png");
+  await diag.win.getByRole("button", { name: "Stop live view" }).click();
+  await diag.win.getByRole("button", { name: "Self-test…" }).click();
+  await shot(diag.win, "17-selftest.png");
+  await diag.app.close();
 });

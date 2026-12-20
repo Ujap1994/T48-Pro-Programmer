@@ -5,6 +5,31 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
+### Added
+
+- **Diagnostics tab:** a **live view** (off until started; leaving the tab ends it) of the programmer's four supply
+  rails and the level of every socket pin, drawn like the socket. The **USB voltage is judged** (4.75–5.25 V good,
+  below 4.5 V too low): a weak port, hub or cable is a common cause of failed writes. The other rails are shown as
+  measured, with the note that they are internal rails, not the voltage at the chip. The over-current flag is shown.
+- **Pull resistors** for the pin monitor (*As is*, *Pull-down*, *Pull-up*; resistors only, nothing is driven) and a
+  **pin scan** that samples both pulls and marks pins that do not follow (a short, a bridge, a driven circuit). It is
+  **not a contact test** and says so.
+- **Self-test** (*experimental*): the reference tool's hardware check (every VPP, VCC and GND pin driver, logic 0
+  and 1 on every pin, over-current protection). It connects supply voltages to every pin, so it only runs after you
+  confirm that the **socket is empty** (and refuses otherwise, in the app, the main process, the library and the
+  command line). It sends exactly the 506 requests of the reference tool (checked against a recording made with the
+  reference tool and a fake USB layer, no hardware needed). It has **not been run on a real programmer yet**.
+- **Command line:** `t48 diag` (read-only; `--pulls`, `--scan`) and `t48 selftest --socket-empty`.
+- The simulator speaks the diagnostics commands, with stuck pins, a weak USB port and a broken over-current
+  protection as faults.
+
+### Changed
+
+- Closing the window while the live view runs ends it without asking (it only reads); a running chip job or
+  self-test still asks.
+
 ## [0.3.1] - 2026-12-20
 
 Packaging only; the app itself is unchanged.

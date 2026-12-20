@@ -139,92 +139,98 @@ export function Diagnostics(props: { device: DeviceState | undefined; jobRunning
         </p>
       )}
 
-      <h3>{t("diag.rails.title")}</h3>
-      <div className="rails">
-        {RAILS.map((rail) => (
-          <div key={rail} className="rail" data-rail={rail}>
-            <span className="label">{t(`diag.rail.${rail}`)}</span>
-            <span className="value">{volts(rails?.[rail])}</span>
-            {rail === "usb" && usbLevel && (
-              <span className={`verdict ${usbLevel}`}>{t(`diag.usb.${usbLevel}`)}</span>
-            )}
+      <div className="diag-layout">
+        <div className="diag-main">
+          <h3>{t("diag.rails.title")}</h3>
+          <div className="rails">
+            {RAILS.map((rail) => (
+              <div key={rail} className="rail" data-rail={rail}>
+                <span className="label">{t(`diag.rail.${rail}`)}</span>
+                <span className="value">{volts(rails?.[rail])}</span>
+                {rail === "usb" && usbLevel && (
+                  <span className={`verdict ${usbLevel}`}>{t(`diag.usb.${usbLevel}`)}</span>
+                )}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      {(usbLevel === "low" || usbLevel === "bad") && (
-        <p className="warning small">{t("diag.usb.hint")}</p>
-      )}
-      <p className="muted small">{t("diag.rails.note")}</p>
-      <p className="small">
-        {t("diag.overcurrent")}:{" "}
-        <span className={`overcurrent ${overcurrent ? "bad" : ""}`}>
-          {overcurrent === undefined
-            ? "—"
-            : t(overcurrent ? "diag.overcurrent.reported" : "diag.overcurrent.none")}
-        </span>
-      </p>
-
-      <h3>{t("diag.pins.title")}</h3>
-      <fieldset className="pulls">
-        <legend>{t("diag.pulls.title")}</legend>
-        {PULLS.map((mode) => (
-          <label key={mode} className="check-row">
-            <input
-              type="radio"
-              name="pulls"
-              checked={pulls === mode}
-              onChange={() => choosePulls(mode)}
-            />
-            <span>{t(`diag.pulls.${mode}`)}</span>
-          </label>
-        ))}
-        <small className="muted">{t("diag.pulls.hint")}</small>
-      </fieldset>
-      <div className="zif" role="group" aria-label={t("diag.pins.title")}>
-        {(["right", "left", "extra"] as const).map((column) => (
-          <div key={column} className={`zif-column ${column}`}>
-            {CELLS.filter((c) => c.column === column)
-              .sort((a, b) => a.row - b.row)
-              .map((c) => {
-                const level = pins ? (pins[c.pin - 1] ? "high" : "low") : "unknown";
-                const klass = scan?.classes[c.pin - 1];
-                return (
-                  <div
-                    key={c.pin}
-                    className="pin"
-                    data-pin={c.pin}
-                    data-level={level}
-                    data-class={isNoIo(c.pin) ? undefined : klass}
-                    data-noio={isNoIo(c.pin) || undefined}
-                    title={`${t("diag.pin", { pin: c.pin })}: ${level === "unknown" ? "—" : t(`diag.pins.${level}`)}`}
-                  >
-                    {c.pin}
-                  </div>
-                );
-              })}
-          </div>
-        ))}
-      </div>
-      <p className="muted small">{t("diag.pins.hint")}</p>
-      {scan && (
-        <div className="scan-result" role="status">
-          {stuck.length === 0 ? (
-            <p>{t("diag.scan.clean")}</p>
-          ) : (
-            <>
-              <p>{t("diag.scan.found", { count: stuck.length })}</p>
-              <ul>
-                {stuck.map((s) => (
-                  <li key={s.pin}>
-                    {t("diag.scan.pin", { pin: s.pin, kind: t(`diag.class.${s.class}`) })}
-                  </li>
-                ))}
-              </ul>
-            </>
+          {(usbLevel === "low" || usbLevel === "bad") && (
+            <p className="warning small">{t("diag.usb.hint")}</p>
           )}
-          <p className="muted small scan-note">{t("diag.scan.note")}</p>
+          <p className="muted small">{t("diag.rails.note")}</p>
+          <p className="small">
+            {t("diag.overcurrent")}:{" "}
+            <span className={`overcurrent ${overcurrent ? "bad" : ""}`}>
+              {overcurrent === undefined
+                ? "—"
+                : t(overcurrent ? "diag.overcurrent.reported" : "diag.overcurrent.none")}
+            </span>
+          </p>
+
+          <fieldset className="pulls">
+            <legend>{t("diag.pulls.title")}</legend>
+            {PULLS.map((mode) => (
+              <label key={mode} className="check-row">
+                <input
+                  type="radio"
+                  name="pulls"
+                  checked={pulls === mode}
+                  onChange={() => choosePulls(mode)}
+                />
+                <span>{t(`diag.pulls.${mode}`)}</span>
+              </label>
+            ))}
+            <small className="muted">{t("diag.pulls.hint")}</small>
+          </fieldset>
+          {scan && (
+            <div className="scan-result" role="status">
+              {stuck.length === 0 ? (
+                <p>{t("diag.scan.clean")}</p>
+              ) : (
+                <>
+                  <p>{t("diag.scan.found", { count: stuck.length })}</p>
+                  <ul>
+                    {stuck.map((s) => (
+                      <li key={s.pin}>
+                        {t("diag.scan.pin", { pin: s.pin, kind: t(`diag.class.${s.class}`) })}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <p className="muted small scan-note">{t("diag.scan.note")}</p>
+            </div>
+          )}
         </div>
-      )}
+        <div className="diag-side">
+          <h3>{t("diag.pins.title")}</h3>
+          <div className="zif" role="group" aria-label={t("diag.pins.title")}>
+            {(["right", "left", "extra"] as const).map((column) => (
+              <div key={column} className={`zif-column ${column}`}>
+                {CELLS.filter((c) => c.column === column)
+                  .sort((a, b) => a.row - b.row)
+                  .map((c) => {
+                    const level = pins ? (pins[c.pin - 1] ? "high" : "low") : "unknown";
+                    const klass = scan?.classes[c.pin - 1];
+                    return (
+                      <div
+                        key={c.pin}
+                        className="pin"
+                        data-pin={c.pin}
+                        data-level={level}
+                        data-class={isNoIo(c.pin) ? undefined : klass}
+                        data-noio={isNoIo(c.pin) || undefined}
+                        title={`${t("diag.pin", { pin: c.pin })}: ${level === "unknown" ? "—" : t(`diag.pins.${level}`)}`}
+                      >
+                        {c.pin}
+                      </div>
+                    );
+                  })}
+              </div>
+            ))}
+          </div>
+          <p className="muted small">{t("diag.pins.hint")}</p>
+        </div>
+      </div>
       {selfTest && (
         <SelfTestDialog onStopLive={stopForSelfTest} onClose={() => setSelfTest(false)} />
       )}

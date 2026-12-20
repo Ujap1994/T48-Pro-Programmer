@@ -136,3 +136,26 @@ socket, together with the IC symbol printed next to the socket, shows:
 The insertion graphic follows this and marks **DIP8** as verified. Other packages use the same rule but
 stay *not verified* until they are confirmed on the device. The photo itself is not part of the
 repository.
+
+## Diagnostics (measured 2026-12-20, firmware 00.1.35, USB 2.0)
+
+**Finding 14 — supply rails, pin reads and the reference self-test.** Measured on the real programmer with only
+passive commands (nothing was driven), with the test chip in the socket:
+
+- **Measure voltages (`0x33`)** returns 24 bytes and takes **30.6 ms**, very constant (95th percentile 30.8 ms,
+  100 calls): an ADC conversion. USB read **4.94 V** (the version query says 4.95 V, so the formula matches).
+  **At idle the other rails are not 0 V:** the VPP rail read 11.21 V, the VCC rail 3.39 V and VCCIO 3.27 V. They
+  are the programmer's internal supply rails, not voltages at the chip, so only the USB voltage is judged.
+- **Read pins (`0x35`)** takes **0.22 ms**; the reply has **16 bytes** (8 header, 8 bytes of pin bits, 56 pins:
+  ZIF 1-48 plus 8 ICSP / J pins); byte 1 is the over-current flag (0 at idle). In the start state **every pin
+  reads 0**, so a meaningful scan needs the pull resistors (`0x31` pull-up, `0x32` pull-down).
+- The reference tool's **self-test (`minipro -t`)** was run against a fake USB layer (no hardware, see
+  `tools/trace/selftest-reference.md`). It sends 506 requests: reset, pull-down / pull-up, one pin driver at a time
+  (17 VPP, 34 VCC, 35 GND) each followed by a pin read, logic 0 and 1 on 53 pins, and the VPP / VCC over-current
+  protection tests (GND and a supply on pin 1). It sends **no BEGIN_TRANSACTION and no rail-voltage command**: the
+  pin drivers connect the idle rails (about 11 V on the VPP rail) to the pins. The test therefore runs **only with
+  an empty socket**. The request lengths vary (48 / 64 / 10 bytes) and the logic test reuses its request buffer;
+  the app reproduces both byte for byte (`packages/core/test/diagnostics/selftest.test.ts`).
+- **Not yet verified on the real device:** the pull resistors with a chip inserted, and the whole self-test. The
+  self-test is labelled *experimental* until it has run on a real programmer.
+

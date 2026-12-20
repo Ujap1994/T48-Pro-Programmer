@@ -20,6 +20,7 @@ This guide walks through every function of the app. Screenshots come from the bu
 - [16. Dump history](#16-dump-history)
 - [17. Profiles](#17-profiles)
 - [18. Favourites and recents](#18-favourites-and-recents)
+- [19. Diagnostics](#19-diagnostics)
 
 ## 1. Connecting the programmer
 
@@ -288,3 +289,46 @@ With almost 30,000 chips in the list, the chips you use should be one click away
 - **Recent** lists the chips you last read, wrote or verified (the latest twelve).
 - The switch above the list chooses between **All**, **Favourites** and **Recent**; the search box narrows the
   chosen list. Favourites and recents are remembered between runs.
+
+## 19. Diagnostics
+
+When a write fails, the cause is not always the chip: a weak USB port, a bent pin, a bridge on an adapter, a
+broken programmer. The **Diagnostics** tab lets you look instead of guess.
+
+![Diagnostics](img/16-diagnostics.png)
+
+**Live view.** Press **Start live view**. The programmer stays open while the tab is open: the pins are read about
+five times a second and the voltages about once a second. Leaving the tab ends the live view (the programmer is then
+free for jobs again). It only reads.
+
+- **USB supply** is judged: 4.75–5.25 V is *Good*, 4.5–4.75 V *Low*, below 4.5 V *Too low*. A low value (weak
+  port, passive hub, long cable) can make writes fail: try another port or a powered hub.
+- **VPP, VCC and VCCIO** are the programmer's *internal supply rails* as measured. They are not the voltage at the
+  chip and their idle values vary (on the maintainer's device about 11 V, 3.4 V and 3.3 V), so they are shown but not judged.
+- **Over-current** shows the programmer's over-current flag.
+
+**Socket pins.** The grid is drawn like the socket: pins 1–24 run up the right column (the chip sits at the lower
+end), 25–48 down the left column; the extra pins on the right belong to the ICSP connectors (52, 54 and 56 have no
+I/O line). Green means the pin reads *high*. With **As is** nothing is connected to the pins (they read low); **Pull-down** and
+**Pull-up** connect weak resistors to every pin (nothing is driven) so that a floating pin follows.
+
+**Scan pins** samples the pins with a pull-down and with a pull-up and marks every pin that does **not** follow
+(*held low*, *held high*, *unstable*): it is held by something, such as a short, a solder bridge or a driven circuit.
+**This is not a contact test.** It shows what the pins do, not whether a chip sits correctly. The contact and
+orientation check is still *not checked* (see [Safety](safety.md)).
+
+**Self-test** *(experimental)*. The programmer's own hardware check: every VPP, VCC and GND pin driver, logic 0 and
+1 on every pin, and the over-current protection.
+
+![Self-test](img/17-selftest.png)
+
+> [!WARNING]
+> The self-test connects the programmer's supply voltages to **every pin of the socket**. **Remove any chip and
+> any adapter first.** The dialog only enables *Run self-test* after you tick *The socket is empty*.
+
+The result lists failed checks first. If the programmer reports over-current while a pin is tested, the test stops at
+once and shows what was checked before. The self-test sends exactly the requests of the reference tool, but it has
+**not run on a real programmer yet**, so treat a failure as a hint to look, not as a verdict.
+
+On the command line: `t48 diag` and `t48 selftest --socket-empty`, see the [CLI reference](cli.md#diagnostics-t48-diag-and-t48-selftest).
+

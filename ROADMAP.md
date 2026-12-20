@@ -60,8 +60,11 @@ formats BIN, Intel HEX, S-Record. Each family enters as *Experimental* or
 - Profiles ("jobs"): chip + action + file, run from the app or with `t48 job`. Favourites and recents in the chip picker.
 
 ### Phase 4 — Diagnostics · `v0.4`
-Self-test, over-current status, live voltage readout, ZIF pin monitor, chip ID
-auto-detection, voltage/clock settings with database limits, logic-IC test.
+- **Done in 0.4:** Diagnostics tab with the live supply rails (USB voltage judged), over-current flag, ZIF pin
+  monitor with pull resistors, pin scan (stuck pins), and the empty-socket **self-test** (*experimental*: it sends
+  exactly the reference tool's requests, but has not run on a real programmer yet); `t48 diag` and `t48 selftest`.
+- **Still open:** chip ID auto-detection, voltage/clock settings with database limits, logic-IC test, and the
+  contact / orientation check (the pin monitor is the measuring tool for designing it; it is *not* that check).
 
 ### Phase 5 — Controllers and logic devices · `v0.5`
 MCU / PLD / NAND / eMMC families, fuses and lock bits. Expect the longest

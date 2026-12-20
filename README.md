@@ -28,7 +28,7 @@
 The official programmer software only runs on Windows. This project gives the T48 a native,
 cross-platform application with a clear interface, safety checks, and a scriptable command line.
 
-## What it does today (v0.3)
+## What it does today (v0.4)
 
 | Area | Status |
 |------|--------|
@@ -36,17 +36,18 @@ cross-platform application with a clear interface, safety checks, and a scriptab
 | I²C EEPROMs (24Cxx) | Read, write, verify, with automatic backup before every write |
 | Dump history | Every read and every automatic backup before a write is kept with chip, time, size, checksum and a note. Open it in the editor, compare two dumps, save, or **restore** one to the chip (with the normal confirmation) |
 | Profiles ("jobs") | Save a chip, an action (read / write / verify) and a file once, then repeat the job with one click. A changed or missing file is noticed before anything is written. The command line runs the same files |
+| Diagnostics | Live supply rails (the USB voltage is judged: a weak port is a common cause of failed writes), a socket-shaped monitor of all pin levels, a pin scan for stuck pins (**not a contact test**), and an **experimental** self-test for an empty socket |
 | Hex editor | Edit bytes by typing (hex or ASCII), undo/redo, find and replace with wildcards, fill, bookmarks, data inspector, go to offset; fast on large files |
 | Programmer's calculator | BIN / OCT / DEC / HEX / ASCII / BCD, expressions with bit operations, clickable bit grid, byte order, and the time as RTC (DS1307) registers |
 | Register view | Shows a register bit by bit, with display settings (base, grouping, bit order, names, reserved bits) |
 | Files | Binary, Intel HEX and S-record, detected automatically; compare two buffers; CRC, sums, MD5, SHA-1, SHA-256 |
 | Safety | Over-current check right after power-up, support-level warnings, chip-size check, automatic backup. See [Safety](docs/safety.md) for what is **not** checked yet |
-| Command line | `t48` with JSON output and stable exit codes, also `job` (run a saved profile), `calc`, `checksum`, `diff` and `convert`. See [CLI](docs/cli.md) |
+| Command line | `t48` with JSON output and stable exit codes, also `diag`, `selftest`, `job` (run a saved profile), `calc`, `checksum`, `diff` and `convert`. See [CLI](docs/cli.md) |
 | Simulator | A virtual T48 with a virtual chip, so everything can be tried and tested without hardware |
 | Languages | English and German, switchable while the app runs |
 | Updates | A background check tells you when a newer version exists. **Nothing is installed automatically** |
 
-More is planned: SPI flash and other memory families, diagnostics, RTC programming and more. See the [Roadmap](ROADMAP.md) for what is planned, in which order, and how much to trust it.
+More is planned: SPI flash and other memory families, chip ID detection, RTC programming and more. See the [Roadmap](ROADMAP.md) for what is planned, in which order, and how much to trust it.
 
 ### How much to trust a chip
 
@@ -78,8 +79,10 @@ reports with real chips are the most valuable contribution, see [Contributing](C
 | Programmer's calculator with bit grid and RTC registers | Register view with configurable display |
 | ![Dump history](docs/img/13-history.png) | ![Profiles](docs/img/14-profiles.png) |
 | Every dump is kept; compare, restore, add notes | Repeat a job with one click; changed files are noticed |
-| ![Favourites](docs/img/15-favourites.png) | |
-| Star the chips you use and find them again quickly | |
+| ![Favourites](docs/img/15-favourites.png) | ![Diagnostics](docs/img/16-diagnostics.png) |
+| Star the chips you use and find them again quickly | Supply rails and pin levels, live; stuck pins are marked |
+| ![Self-test](docs/img/17-selftest.png) | |
+| The self-test asks for an empty socket first | |
 
 ## Install
 
