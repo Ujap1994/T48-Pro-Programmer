@@ -3,6 +3,7 @@ import type { JobSpec } from "../shared/api";
 const MAX_CHIP_ID = 200;
 const MAX_DATA_BYTES = 64 * 1024 * 1024;
 const RELEASE_PREFIX = "https://github.com/";
+const MAX_IDS = 300;
 
 export type Validation = { ok: true; spec: JobSpec } | { ok: false; message: string };
 
@@ -34,4 +35,14 @@ export function isDownloadUrl(url: unknown): boolean {
   } catch {
     return false;
   }
+}
+
+/** The ids of a `chips:byIds` request: strings of sane length, at most 300. */
+export function sanitizeChipIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (id): id is string => typeof id === "string" && id.length > 0 && id.length <= MAX_CHIP_ID,
+    )
+    .slice(0, MAX_IDS);
 }

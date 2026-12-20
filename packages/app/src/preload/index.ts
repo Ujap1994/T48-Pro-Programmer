@@ -13,6 +13,7 @@ const api: T48Api = {
   chips: {
     search: (query, filter) => ipcRenderer.invoke(CH.chipsSearch, query, filter),
     facets: () => ipcRenderer.invoke(CH.chipsFacets),
+    byIds: (ids) => ipcRenderer.invoke(CH.chipsByIds, ids),
   },
   job: {
     run: (spec) => ipcRenderer.invoke(CH.jobRun, spec),

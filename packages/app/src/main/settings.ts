@@ -10,7 +10,28 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lastUpdateCheck: null,
   backupDir: null,
   registerDisplay: { ...DEFAULT_DISPLAY },
+  historyKeepReads: 50,
+  favoriteChips: [],
+  recentChips: [],
 };
+
+const MAX_FAVORITES = 200;
+export const MAX_RECENTS = 12;
+const MAX_KEEP_READS = 1000;
+const MAX_CHIP_ID = 200;
+
+/** A list of chip ids: all strings of sane length, no duplicates, at most `max` entries. */
+function chipList(raw: unknown, max: number, base: string[]): string[] {
+  if (!Array.isArray(raw)) return [...base];
+  if (!raw.every((v) => typeof v === "string" && v.length > 0 && v.length <= MAX_CHIP_ID))
+    return [...base];
+  return [...new Set(raw as string[])].slice(0, max);
+}
+
+/** The chip becomes the most recent one; the list keeps the newest {@link MAX_RECENTS}. */
+export function withRecent(list: readonly string[], id: string): string[] {
+  return [id, ...list.filter((entry) => entry !== id)].slice(0, MAX_RECENTS);
+}
 
 function sanitizeDisplay(raw: unknown, base: RegisterDisplay): RegisterDisplay {
   const r = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
@@ -50,6 +71,15 @@ function sanitize(raw: unknown, base: AppSettings): AppSettings {
       typeof r.lastUpdateCheck === "number" ? r.lastUpdateCheck : base.lastUpdateCheck,
     backupDir: typeof r.backupDir === "string" ? r.backupDir : base.backupDir,
     registerDisplay: sanitizeDisplay(r.registerDisplay, base.registerDisplay),
+    historyKeepReads:
+      typeof r.historyKeepReads === "number" &&
+      Number.isInteger(r.historyKeepReads) &&
+      r.historyKeepReads >= 0 &&
+      r.historyKeepReads <= MAX_KEEP_READS
+        ? r.historyKeepReads
+        : base.historyKeepReads,
+    favoriteChips: chipList(r.favoriteChips, MAX_FAVORITES, base.favoriteChips),
+    recentChips: chipList(r.recentChips, MAX_RECENTS, base.recentChips),
   };
 }
 
@@ -69,7 +99,12 @@ export class SettingsStore {
   }
 
   get(): AppSettings {
-    return { ...this.current, skippedVersions: [...this.current.skippedVersions] };
+    return {
+      ...this.current,
+      skippedVersions: [...this.current.skippedVersions],
+      favoriteChips: [...this.current.favoriteChips],
+      recentChips: [...this.current.recentChips],
+    };
   }
 
   async update(patch: Partial<AppSettings>): Promise<AppSettings> {

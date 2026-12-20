@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { closeDecision } from "../src/main/close-policy";
-import { validateJobSpec, isDownloadUrl } from "../src/main/ipc-validate";
+import { validateJobSpec, isDownloadUrl, sanitizeChipIds } from "../src/main/ipc-validate";
 
 describe("closeDecision (Review Focus: closing while a job runs)", () => {
   it("closes immediately when idle", () => {
@@ -70,5 +70,15 @@ describe("isDownloadUrl", () => {
     ]) {
       expect(isDownloadUrl(bad), String(bad)).toBe(false);
     }
+  });
+});
+
+describe("sanitizeChipIds (chips:byIds comes from the renderer)", () => {
+  it("keeps strings, drops the rest and caps the list", () => {
+    expect(sanitizeChipIds(["A/B", 5, null, "", "C/D"])).toEqual(["A/B", "C/D"]);
+    expect(sanitizeChipIds("A/B")).toEqual([]);
+    expect(sanitizeChipIds(undefined)).toEqual([]);
+    expect(sanitizeChipIds(["x".repeat(300)])).toEqual([]);
+    expect(sanitizeChipIds(Array.from({ length: 1000 }, (_, i) => `M/${i}`))).toHaveLength(300);
   });
 });

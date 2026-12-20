@@ -62,6 +62,12 @@ export interface AppSettings {
   backupDir: string | null;
   /** How the Registers tab shows values and fields. */
   registerDisplay: RegisterDisplay;
+  /** How many un-noted read dumps the history keeps (0 = reads are not saved). */
+  historyKeepReads: number;
+  /** Starred chips (ids). */
+  favoriteChips: string[];
+  /** Chips a job was started for, newest first. */
+  recentChips: string[];
 }
 
 /** What the renderer can call (exposed as `window.t48` by the preload script). */
@@ -72,6 +78,8 @@ export interface T48Api {
   chips: {
     search(query: string, filter?: ChipFilter): Promise<{ total: number; chips: ChipEntry[] }>;
     facets(): Promise<{ manufacturers: string[]; packages: string[] }>;
+    /** The chips with these ids, in this order; unknown ids are left out. */
+    byIds(ids: string[]): Promise<ChipEntry[]>;
   };
   job: {
     run(spec: JobSpec): Promise<JobOutcome>;

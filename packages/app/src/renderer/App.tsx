@@ -39,6 +39,9 @@ const DEFAULT_SETTINGS: AppSettings = {
   lastUpdateCheck: null,
   backupDir: null,
   registerDisplay: { radix: 2, groupBits: 4, msbFirst: true, showNames: true, showReserved: true },
+  historyKeepReads: 50,
+  favoriteChips: [],
+  recentChips: [],
 };
 
 export function App() {

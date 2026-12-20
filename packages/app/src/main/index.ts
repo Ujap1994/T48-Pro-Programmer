@@ -15,8 +15,8 @@ import type { AppSettings, JobEvent } from "../shared/api";
 import { closeDecision } from "./close-policy";
 import { DeviceService, JobBusyError } from "./device-service";
 import { dialogText, type Locale } from "./dialog-text";
-import { isDownloadUrl, validateJobSpec } from "./ipc-validate";
-import { SettingsStore } from "./settings";
+import { isDownloadUrl, sanitizeChipIds, validateJobSpec } from "./ipc-validate";
+import { SettingsStore, withRecent } from "./settings";
 import { smoke } from "./smoke";
 import { checkForUpdate, releaseFetcher } from "./update-check";
 
@@ -190,10 +190,22 @@ function registerIpc(
     manufacturers: chips.manufacturers(),
     packages: chips.packages(),
   }));
+  ipcMain.handle(CH.chipsByIds, (_e, ids: unknown) =>
+    sanitizeChipIds(ids).flatMap((id) => {
+      const chip = chips.get(id);
+      return chip ? [chip] : [];
+    }),
+  );
   ipcMain.handle(CH.jobRun, async (_e, raw: unknown) => {
     const checked = validateJobSpec(raw);
     if (!checked.ok)
       return { ok: false, failure: { code: "INVALID_REQUEST", message: checked.message } };
+    if (chips.get(checked.spec.chipId)) {
+      // A chip a job was started for is a "recent" chip. Never let this hold up the job.
+      void settings
+        .update({ recentChips: withRecent(settings.get().recentChips, checked.spec.chipId) })
+        .catch(() => undefined);
+    }
     try {
       return await service.runJob(checked.spec, (event: JobEvent) => send(CH.jobEvent, event));
     } catch (error) {

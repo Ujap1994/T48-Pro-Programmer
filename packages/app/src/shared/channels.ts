@@ -3,6 +3,7 @@ export const CH = {
   deviceStatus: "device:status",
   chipsSearch: "chips:search",
   chipsFacets: "chips:facets",
+  chipsByIds: "chips:byIds",
   jobRun: "job:run",
   jobCancel: "job:cancel",
   jobEvent: "job:event",
