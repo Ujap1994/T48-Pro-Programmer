@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Checks that a build produced every package it should, and that the Linux packages are sound.
+# usage: tools/release/check-assets.sh <matrix-name>   e.g. linux-x64, macos-universal, windows-arm64
+# Runs after packaging; a missing package or a broken package name fails the build.
+set -uo pipefail
+cd "$(dirname "$0")/../../packages/app/release"
+failed=0
+fail() { echo "::error::$*"; failed=1; }
+
+# The one file matching *$1 (relative to the release folder); empty when there is none.
+pick() { ls T48-Pro-Programmer-*"$1" 2>/dev/null | head -1; }
+need() {
+  if [ -z "$(pick "$1")" ]; then fail "missing package: *$1"; else echo "ok: $(pick "$1")"; fi
+}
+
+case "$1" in
+  macos-*)
+    need ".dmg"; need ".zip"
+    if [ "$1" = "macos-universal" ]; then
+      app="$(find . -type d -path "./mac-universal/*.app" -maxdepth 2 | head -1)"
+      bin="$app/Contents/MacOS/T48 Pro Programmer"
+      archs="$(lipo -archs "$bin" 2>/dev/null || true)"
+      echo "universal executable architectures: $archs"
+      case "$archs" in *arm64*x86_64*|*x86_64*arm64*) ;; *) fail "the universal app is not a universal binary ($archs)";; esac
+      for n in usb.darwin-arm64.node usb.darwin-x64.node; do
+        find "$app" -name "$n" | grep -q . || fail "the universal app lacks the USB driver $n"
+      done
+    fi
+    ;;
+  windows-*)
+    need "-setup.exe"; need "-portable.exe"
+    ;;
+  linux-*)
+    for ext in .AppImage .deb .rpm .pacman .tar.gz; do need "$ext"; done
+    deb="$(pick .deb)"; rpmf="$(pick .rpm)"; pac="$(pick .pacman)"
+    udev="60-t48-programmer.rules"
+    if [ -n "$deb" ] && command -v dpkg-deb >/dev/null; then
+      [ "$(dpkg-deb -f "$deb" Package)" = "t48-pro-programmer" ] || fail "deb: wrong package name"
+      dpkg-deb -c "$deb" | grep -q "$udev" || fail "deb: the udev rule is missing"
+    fi
+    if [ -n "$rpmf" ] && command -v rpm >/dev/null; then
+      [ "$(rpm -qp --qf '%{NAME}' "$rpmf" 2>/dev/null)" = "t48-pro-programmer" ] || fail "rpm: wrong package name"
+      rpm -qpl "$rpmf" 2>/dev/null | grep -q "$udev" || fail "rpm: the udev rule is missing"
+    fi
+    if [ -n "$pac" ] && command -v bsdtar >/dev/null; then
+      bsdtar -xOf "$pac" .PKGINFO 2>/dev/null | grep -qx "pkgname = t48-pro-programmer" || fail "pacman: wrong package name"
+      bsdtar -tf "$pac" 2>/dev/null | grep -q "$udev" || fail "pacman: the udev rule is missing"
+    fi
+    ;;
+  *) fail "unknown platform '$1'";;
+esac
+exit "$failed"

@@ -3,6 +3,9 @@ name: Release
 on:
   push:
     tags: ["v*"]
+    branches: [fix-linux-packages] # TEMPORARY: dry runs of this branch, removed before merging
+  # A dry run: builds, packages and checks everything, but publishes nothing.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -71,11 +74,9 @@ jobs:
       - name: Package
         working-directory: packages/app
         run: npx electron-builder --publish never ${{ matrix.args }}
-      - name: Package extra Linux formats (best effort)
-        if: matrix.extra_args != ''
-        continue-on-error: true
-        working-directory: packages/app
-        run: npx electron-builder --publish never ${{ matrix.extra_args }}
+      - name: Check that every package exists and is sound
+        shell: bash
+        run: tools/release/check-assets.sh "${{ matrix.name }}"
       - name: Smoke test the packaged app (simulator)
         shell: bash
         run: |
@@ -95,7 +96,7 @@ jobs:
   release:
     name: Draft release
     needs: [verify, build]
-    if: ${{ always() && needs.verify.result == 'success' }}
+    if: ${{ always() && needs.verify.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
