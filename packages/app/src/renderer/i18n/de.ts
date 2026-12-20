@@ -253,7 +253,7 @@ export const de: Record<keyof typeof en, string> = {
   "tab.diagnostics": "Diagnose",
   "diag.title": "Programmer-Diagnose",
   "diag.intro":
-    "Den Programmer ansehen statt raten: seine Versorgungsschienen und jeden Pin des Sockels. Live-Ansicht und Pin-Scan lesen nur; es wird nichts getrieben.",
+    "Den Programmer ansehen statt raten: seine Versorgungsschienen und jeden Pin des Sockels. Die Live-Ansicht liest nur; der Pin-Scan nutzt Pull-Widerstände (siehe unten); kein Pin wird je getrieben.",
   "diag.facts": "Firmware {version} · {speed}",
   "diag.live.start": "Live-Ansicht starten",
   "diag.live.stop": "Live-Ansicht beenden",
@@ -286,7 +286,8 @@ export const de: Record<keyof typeof en, string> = {
   "diag.pulls.none": "Unverändert",
   "diag.pulls.down": "Pull-down",
   "diag.pulls.up": "Pull-up",
-  "diag.pulls.hint": "Nur Pull-Widerstände; es wird nichts getrieben.",
+  "diag.pulls.hint":
+    "Nur Pull-Widerstände; kein Pin wird getrieben. Bei eingelegtem Chip lassen sie einen schwachen Strom durch dessen Pins fließen. Das Referenzwerkzeug macht dasselbe beim Lesen mancher Chips, an diesem Programmer wurde es aber noch nicht gemessen: Nutze sie bei eingelegtem Chip nur, wenn du das in Kauf nimmst.",
   "diag.scan": "Pins scannen",
   "diag.scan.running": "Scanne…",
   "diag.scan.clean": "Keine hängenden Pins: jeder Pin folgte dem Pull-down und dem Pull-up.",

@@ -156,6 +156,9 @@ passive commands (nothing was driven), with the test chip in the socket:
   pin drivers connect the idle rails (about 11 V on the VPP rail) to the pins. The test therefore runs **only with
   an empty socket**. The request lengths vary (48 / 64 / 10 bytes) and the logic test reuses its request buffer;
   the app reproduces both byte for byte (`packages/core/test/diagnostics/selftest.test.ts`).
+- The reference tool also switches the pull resistors (`0x31` / `0x32`, via `set_zif_direction` in the bit-banged
+  PROM paths of `prom.c`) while a chip is inserted and powered. That is a lead, not a measurement of our case
+  (an unpowered chip).
 - **Not yet verified on the real device:** the pull resistors with a chip inserted, and the whole self-test. The
   self-test is labelled *experimental* until it has run on a real programmer.
 

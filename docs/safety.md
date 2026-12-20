@@ -38,9 +38,18 @@ cannot be programmed yet is refused.
 
 ## Diagnostics and the self-test
 
-The **live view** and the **pin scan** only read: supply rails and pin levels, optionally with pull resistors. They
-connect no supply to any pin. They are safe with a chip in the socket, but they are **not a contact or orientation
-check**: they show what the pins do, never whether a chip sits correctly.
+The **live view** reads the supply rails and the pin levels. With the pull setting **As is** it sends nothing but
+these two read requests; that was measured on the real programmer with a chip in the socket (it changed nothing).
+**No pin is ever driven** outside the self-test.
+
+The **pull resistors** (*Pull-down*, *Pull-up*, and the **pin scan**, which uses both) connect a weak resistor from
+every pin to a supply or to ground. With a chip in the socket that lets a small current flow through the pins of an
+unpowered chip (its protection diodes). The reference tool (minipro) switches the same resistors while it reads
+some chips, with the chip inserted and powered, so this is a normal operation of the programmer. But it has **not
+been measured on this programmer with an unpowered chip inserted**, so treat it as untested: use the pulls and the
+scan with a chip in the socket only if you accept that, or with an empty socket.
+
+None of this is a **contact or orientation check**: it shows what the pins do, never whether a chip sits correctly.
 
 The **self-test is different**: it connects the programmer's supply rails (at idle about 11 V on the VPP rail) to
 every pin of the socket, one after the other, and even tests the over-current protection by a deliberate short.

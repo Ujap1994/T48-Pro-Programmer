@@ -309,8 +309,11 @@ free for jobs again). It only reads.
 
 **Socket pins.** The grid is drawn like the socket: pins 1–24 run up the right column (the chip sits at the lower
 end), 25–48 down the left column; the extra pins on the right belong to the ICSP connectors (52, 54 and 56 have no
-I/O line). Green means the pin reads *high*. With **As is** nothing is connected to the pins (they read low); **Pull-down** and
-**Pull-up** connect weak resistors to every pin (nothing is driven) so that a floating pin follows.
+I/O line). Green means the pin reads *high*. With **As is** nothing is connected to the pins (they read low; only reads are sent). **Pull-down** and
+**Pull-up** connect weak resistors to every pin so that a floating pin follows. No pin is driven, but with a chip in
+the socket the resistors let a weak current flow through its pins. The reference tool does the same while reading some
+chips, but it has **not been measured on this programmer** yet: with a chip inserted, use the pulls and the scan only
+if you accept that ([Safety](safety.md#diagnostics-and-the-self-test)).
 
 **Scan pins** samples the pins with a pull-down and with a pull-up and marks every pin that does **not** follow
 (*held low*, *held high*, *unstable*): it is held by something, such as a short, a solder bridge or a driven circuit.

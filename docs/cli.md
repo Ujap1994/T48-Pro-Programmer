@@ -16,7 +16,7 @@ The CLI uses the same engine as the app. It is meant for scripts and for other p
 | `t48 read --chip <id> --out <file>` | Read the whole chip into a file |
 | `t48 write --chip <id> --in <file>` | Write a file to a chip: safety checks, automatic backup, write, verify |
 | `t48 verify --chip <id> --in <file>` | Compare a chip with a file |
-| `t48 diag` | Read the programmer's supply rails and the level of every pin. Read-only: `--pulls none\|up\|down` switches pull resistors, `--scan` samples pull-down and pull-up and names stuck pins (see [Diagnostics](#diagnostics-t48-diag-and-t48-selftest)) |
+| `t48 diag` | Read the programmer's supply rails and the level of every pin. Drives no pin: `--pulls none\|up\|down` switches pull resistors, `--scan` samples pull-down and pull-up and names stuck pins (see [Diagnostics](#diagnostics-t48-diag-and-t48-selftest)) |
 | `t48 selftest --socket-empty` | The programmer's hardware self-test. **Drives voltages onto every pin: only with an empty socket** |
 | `t48 job <profile.json>` | Run a profile that was saved in the app: read, write or verify with the chip and file stored in it (see [Profiles](#profiles-t48-job)) |
 | `t48 calc <expression>` | Programmer's calculator. Options: `--bits 8\|16\|32\|64` (default 32), `--signed`. Put `--` before an expression that starts with a minus sign |
@@ -66,8 +66,9 @@ The same safety rules as `write` apply, and a few more:
 
 ### Diagnostics (`t48 diag` and `t48 selftest`)
 
-`t48 diag` opens the programmer, measures its supply rails and reads every pin once, then releases it. Nothing
-is driven. The JSON result has `device` (firmware, USB speed), `rails` (`vpp`, `usb`, `vcc`, `vccio` in volts),
+`t48 diag` opens the programmer, measures its supply rails and reads every pin once, then releases it. No pin
+is driven. `--pulls` and `--scan` switch pull resistors; with a chip in the socket that lets a weak current flow
+through its pins and has not been measured on this programmer yet (see [Safety](safety.md#diagnostics-and-the-self-test)). The JSON result has `device` (firmware, USB speed), `rails` (`vpp`, `usb`, `vcc`, `vccio` in volts),
 `usb.level` (`ok`, `low`, `bad` or `high`: 4.75–5.25 V is ok, below 4.5 V is bad; only this rail is judged, the
 others are internal supplies whose idle values vary), `overcurrent`, `pulls` and `pins` (56 booleans, index 0 =
 pin 1). With `--scan` it samples every pin with a pull-down and a pull-up and adds `scan.stuck`: the pins that do

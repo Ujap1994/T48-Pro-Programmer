@@ -13,7 +13,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
   rails and the level of every socket pin, drawn like the socket. The **USB voltage is judged** (4.75–5.25 V good,
   below 4.5 V too low): a weak port, hub or cable is a common cause of failed writes. The other rails are shown as
   measured, with the note that they are internal rails, not the voltage at the chip. The over-current flag is shown.
-- **Pull resistors** for the pin monitor (*As is*, *Pull-down*, *Pull-up*; resistors only, nothing is driven) and a
+- **Pull resistors** for the pin monitor (*As is*, *Pull-down*, *Pull-up*; resistors only, no pin is driven; with a chip inserted this has not been
+  measured on this programmer yet, see the Safety page) and a
   **pin scan** that samples both pulls and marks pins that do not follow (a short, a bridge, a driven circuit). It is
   **not a contact test** and says so.
 - **Self-test** (*experimental*): the reference tool's hardware check (every VPP, VCC and GND pin driver, logic 0

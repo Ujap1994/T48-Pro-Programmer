@@ -258,7 +258,7 @@ export const en = {
   "tab.diagnostics": "Diagnostics",
   "diag.title": "Programmer diagnostics",
   "diag.intro":
-    "Look at the programmer instead of guessing: its supply rails and every pin of the socket. The live view and the pin scan only read; nothing is driven.",
+    "Look at the programmer instead of guessing: its supply rails and every pin of the socket. The live view only reads; the pin scan uses pull resistors (see below); no pin is ever driven.",
   "diag.facts": "Firmware {version} · {speed}",
   "diag.live.start": "Start live view",
   "diag.live.stop": "Stop live view",
@@ -291,7 +291,8 @@ export const en = {
   "diag.pulls.none": "As is",
   "diag.pulls.down": "Pull-down",
   "diag.pulls.up": "Pull-up",
-  "diag.pulls.hint": "Pull resistors only; nothing is driven.",
+  "diag.pulls.hint":
+    "Pull resistors only; no pin is driven. With a chip in the socket they let a weak current flow through its pins. The reference tool does the same while reading some chips, but this has not been measured on this programmer yet: with a chip inserted, use them only if you accept that.",
   "diag.scan": "Scan pins",
   "diag.scan.running": "Scanning…",
   "diag.scan.clean": "No stuck pins: every pin followed the pull-down and the pull-up.",
