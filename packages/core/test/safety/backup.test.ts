@@ -59,6 +59,25 @@ describe("backups", () => {
     expect([...(await readFile(saved.path))]).toEqual([1, 2, 3, 4]);
   });
 
+  it("also writes a t48-dump/1 sidecar with the chip id", async () => {
+    dir = await mkdtemp(join(tmpdir(), "t48-backup-"));
+    const saved = await saveBackup(
+      dir,
+      db.get("Microchip/24LC64")!,
+      Uint8Array.from([1, 2, 3, 4]),
+      now,
+    );
+    const sidecar = JSON.parse(await readFile(join(dir, "24LC64_20261219-140509.json"), "utf8"));
+    expect(sidecar).toMatchObject({
+      schema: "t48-dump/1",
+      kind: "backup",
+      chipId: "Microchip/24LC64",
+      chipName: "24LC64",
+      size: 4,
+    });
+    expect(saved.id).toBe("24LC64_20261219-140509");
+  });
+
   it("never overwrites an existing backup taken in the same second", async () => {
     dir = await mkdtemp(join(tmpdir(), "t48-backup-"));
     const chip = db.get("Microchip/24LC64")!;

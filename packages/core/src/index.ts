@@ -56,6 +56,14 @@ export {
   type PreflightReport,
 } from "./safety/checks";
 export { backupFileName, saveBackup, type SavedBackup } from "./safety/backup";
+export {
+  DUMP_SCHEMA,
+  DumpHistory,
+  DumpNotFoundError,
+  isDumpId,
+  type DumpKind,
+  type DumpRecord,
+} from "./history/dumps";
 export { safeWrite, type SafeWriteOptions, type SafeWriteResult } from "./safety/safe-write";
 export type { JobPhase, VerifyResult } from "./t48/ops-i2c";
 
