@@ -16,6 +16,8 @@ The CLI uses the same engine as the app. It is meant for scripts and for other p
 | `t48 read --chip <id> --out <file>` | Read the whole chip into a file |
 | `t48 write --chip <id> --in <file>` | Write a file to a chip: safety checks, automatic backup, write, verify |
 | `t48 verify --chip <id> --in <file>` | Compare a chip with a file |
+| `t48 diag` | Read the programmer's supply rails and the level of every pin. Read-only: `--pulls none\|up\|down` switches pull resistors, `--scan` samples pull-down and pull-up and names stuck pins (see [Diagnostics](#diagnostics-t48-diag-and-t48-selftest)) |
+| `t48 selftest --socket-empty` | The programmer's hardware self-test. **Drives voltages onto every pin: only with an empty socket** |
 | `t48 job <profile.json>` | Run a profile that was saved in the app: read, write or verify with the chip and file stored in it (see [Profiles](#profiles-t48-job)) |
 | `t48 calc <expression>` | Programmer's calculator. Options: `--bits 8\|16\|32\|64` (default 32), `--signed`. Put `--` before an expression that starts with a minus sign |
 | `t48 checksum <file>` | CRC (9 variants), sums, MD5, SHA-1, SHA-256. Choose with `--algo crc32,md5` |
@@ -61,6 +63,24 @@ The same safety rules as `write` apply, and a few more:
   wrong size (`SIZE_MISMATCH`) are refused before the programmer is touched. A broken file is `PROFILE_INVALID`.
 - Options: `--out FILE` (required for `read`), `--backup-dir DIR`, `--dry-run` (write profiles), `--accept-changed`,
   `--json`. The JSON result has the fields of `read`, `write` or `verify` plus `profile` (the name) and `action`.
+
+### Diagnostics (`t48 diag` and `t48 selftest`)
+
+`t48 diag` opens the programmer, measures its supply rails and reads every pin once, then releases it. Nothing
+is driven. The JSON result has `device` (firmware, USB speed), `rails` (`vpp`, `usb`, `vcc`, `vccio` in volts),
+`usb.level` (`ok`, `low`, `bad` or `high`: 4.75–5.25 V is ok, below 4.5 V is bad; only this rail is judged, the
+others are internal supplies whose idle values vary), `overcurrent`, `pulls` and `pins` (56 booleans, index 0 =
+pin 1). With `--scan` it samples every pin with a pull-down and a pull-up and adds `scan.stuck`: the pins that do
+not follow (`held-low`, `held-high` or `unstable`). **A scan is not a contact test**: it shows what the pins do,
+not whether a chip sits correctly. Exit codes: `0`, `5` when `--scan` found stuck pins, `6` when the programmer
+reports over-current.
+
+`t48 selftest --socket-empty` runs the reference tool's hardware self-test: every VPP, VCC and GND pin driver,
+logic 0 and 1 on every pin, and the over-current protection. **It connects supply voltages to every pin of the
+socket, so it must only be run with an empty socket (no chip, no adapter).** Without `--socket-empty` it refuses
+(exit `2`, error `SELFTEST_REFUSED`) and sends nothing. Exit codes: `0` passed, `5` some checks failed (listed in
+`failed`), `6` over-current while testing a pin (the test stops, the JSON error carries the partial `report`). The
+self-test is **experimental**: it has not been run on a real programmer yet.
 
 ### Global options
 

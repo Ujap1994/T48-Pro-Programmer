@@ -6,6 +6,7 @@ import {
   DeviceNotFoundError,
   InvalidDataError,
   describeFailure,
+  SelfTestRefusedError,
   T48Device,
   checkWriteSize,
   createChipDatabase,
@@ -21,6 +22,7 @@ import {
 import { readChipsFile } from "@t48/core/chips-file";
 import { CalcError, FormatError } from "@t48/core/tools";
 import { UsageError, readInput } from "./common";
+import { parsePulls, readDiagnostics, runCliSelfTest } from "./diag";
 import { ProfileProblem, prepareJob } from "./job";
 import { detectLang, translator } from "./i18n";
 import { toolCommand } from "./tools-commands";
@@ -62,6 +64,9 @@ const OPTIONS = {
   to: { type: "string" },
   start: { type: "string" },
   "accept-changed": { type: "boolean" },
+  pulls: { type: "string" },
+  scan: { type: "boolean" },
+  "socket-empty": { type: "boolean" },
 } as const;
 
 function defaultChips(env: Record<string, string | undefined>): ChipDatabase {
@@ -99,6 +104,7 @@ interface Failure {
 
 const EXIT_CODES: Readonly<Record<string, number>> = {
   USAGE: 2,
+  SELFTEST_REFUSED: 2,
   INVALID_DATA: 2,
   UNSUPPORTED_CHIP: 2,
   DEVICE_NOT_FOUND: 3,
@@ -312,6 +318,84 @@ export async function run(argv: string[], io: CliIo, deps: CliDeps): Promise<num
         const fit = checkWriteSize(chip, data.length);
         if (!fit.ok) throw new InvalidDataError(fit.reason);
         return await doWrite(chip, data, values.force === true);
+      }
+      case "diag": {
+        const pulls = parsePulls(values.pulls);
+        const reading = await withDevice((d) =>
+          readDiagnostics(d, { pulls, scan: values.scan === true }),
+        );
+        const level = t(`diag.usb.${reading.usb.level}`);
+        const high = reading.pins.flatMap((p, i) => (p ? [i + 1] : []));
+        const lines = [
+          t("diag.device", {
+            firmware: reading.device.firmware,
+            speed: reading.device.usbSpeedMbps ?? "?",
+          }),
+          t("diag.usb", { volts: reading.rails.usb.toFixed(2), level }),
+          t("diag.rails"),
+          t("diag.rail", { name: "VPP", volts: reading.rails.vpp.toFixed(2) }),
+          t("diag.rail", { name: "VCC", volts: reading.rails.vcc.toFixed(2) }),
+          t("diag.rail", { name: "VCCIO", volts: reading.rails.vccio.toFixed(2) }),
+          t("diag.overcurrent", {
+            state: reading.overcurrent ? t("diag.reported") : t("diag.none"),
+          }),
+          t("diag.pins", {
+            pulls: reading.pulls,
+            list: high.length ? high.join(", ") : t("diag.nothing"),
+          }),
+        ];
+        const scan = reading.scan;
+        if (scan) {
+          if (scan.stuck.length === 0) lines.push(t("diag.scan.clean"));
+          else {
+            lines.push(t("diag.scan.found", { count: scan.stuck.length }));
+            for (const s of scan.stuck)
+              lines.push(t("diag.scan.pin", { pin: s.pin, kind: s.class.replace("-", " ") }));
+          }
+          lines.push(t("diag.scan.note"));
+        }
+        const out: Record<string, unknown> = {
+          ok: true,
+          command,
+          ...reading,
+          ...(scan ? { scan: { ...scan, note: "This is not a contact test." } } : {}),
+        };
+        emit(out, lines.join("\n"));
+        if (reading.overcurrent) return 6;
+        return scan && scan.stuck.length > 0 ? 5 : 0;
+      }
+      case "selftest": {
+        // The self-test drives voltages onto every pin: the caller must say the socket is empty.
+        if (values["socket-empty"] !== true) {
+          throw new SelfTestRefusedError(
+            "The self-test drives voltages onto every pin of the socket. Remove any chip and run again with --socket-empty.",
+          );
+        }
+        const report = await withDevice((d) => runCliSelfTest(d, true, deps.signal));
+        const failed = report.checks.filter((c) => !c.ok);
+        const lines = report.ok
+          ? [t("selftest.passed", { total: report.checks.length })]
+          : [
+              t("selftest.failed", { errors: report.errors, total: report.checks.length }),
+              ...failed.map((c) =>
+                t("selftest.item", {
+                  group: c.group,
+                  pin: c.pin !== undefined ? ` pin ${c.pin}` : "",
+                  message: c.message,
+                }),
+              ),
+            ];
+        emit(
+          {
+            ok: report.ok,
+            command,
+            errors: report.errors,
+            total: report.checks.length,
+            failed,
+          },
+          lines.join("\n"),
+        );
+        return report.ok ? 0 : 5;
       }
       case "job": {
         // A profile can never switch safety checks off, so --force is refused here.
