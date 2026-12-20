@@ -1,0 +1,273 @@
+{
+  "format": "t48-registers/1",
+  "device": "DS3231",
+  "description": "Temperature-compensated real-time clock (I2C address 0x68). Alarm registers are not listed yet.",
+  "source": "Manufacturer datasheet, entered by hand. Not verified against a device.",
+  "verified": false,
+  "width": 8,
+  "registers": [
+    {
+      "address": 0,
+      "name": "Seconds",
+      "bits": [
+        {
+          "name": "10 seconds",
+          "from": 4,
+          "to": 6
+        },
+        {
+          "name": "seconds",
+          "from": 0,
+          "to": 3
+        }
+      ]
+    },
+    {
+      "address": 1,
+      "name": "Minutes",
+      "bits": [
+        {
+          "name": "10 minutes",
+          "from": 4,
+          "to": 6
+        },
+        {
+          "name": "minutes",
+          "from": 0,
+          "to": 3
+        }
+      ]
+    },
+    {
+      "address": 2,
+      "name": "Hours",
+      "bits": [
+        {
+          "name": "12/24",
+          "from": 6,
+          "to": 6,
+          "description": "Hour format",
+          "values": {
+            "0": "24-hour mode",
+            "1": "12-hour mode"
+          }
+        },
+        {
+          "name": "AM/PM or 20 hour",
+          "from": 5,
+          "to": 5,
+          "description": "AM/PM in 12-hour mode (1 = PM), second 10-hour bit in 24-hour mode"
+        },
+        {
+          "name": "10 hour",
+          "from": 4,
+          "to": 4
+        },
+        {
+          "name": "hours",
+          "from": 0,
+          "to": 3
+        }
+      ]
+    },
+    {
+      "address": 3,
+      "name": "Day",
+      "bits": [
+        {
+          "name": "day",
+          "from": 0,
+          "to": 2,
+          "description": "Day of the week, 1 to 7"
+        }
+      ]
+    },
+    {
+      "address": 4,
+      "name": "Date",
+      "bits": [
+        {
+          "name": "10 date",
+          "from": 4,
+          "to": 5
+        },
+        {
+          "name": "date",
+          "from": 0,
+          "to": 3
+        }
+      ]
+    },
+    {
+      "address": 5,
+      "name": "Month / Century",
+      "bits": [
+        {
+          "name": "Century",
+          "from": 7,
+          "to": 7
+        },
+        {
+          "name": "10 month",
+          "from": 4,
+          "to": 4
+        },
+        {
+          "name": "month",
+          "from": 0,
+          "to": 3
+        }
+      ]
+    },
+    {
+      "address": 6,
+      "name": "Year",
+      "bits": [
+        {
+          "name": "10 year",
+          "from": 4,
+          "to": 7
+        },
+        {
+          "name": "year",
+          "from": 0,
+          "to": 3
+        }
+      ]
+    },
+    {
+      "address": 14,
+      "name": "Control",
+      "bits": [
+        {
+          "name": "EOSC",
+          "from": 7,
+          "to": 7,
+          "description": "Enable oscillator (active low)",
+          "values": {
+            "0": "oscillator on",
+            "1": "oscillator off on battery"
+          }
+        },
+        {
+          "name": "BBSQW",
+          "from": 6,
+          "to": 6,
+          "description": "Battery-backed square-wave enable"
+        },
+        {
+          "name": "CONV",
+          "from": 5,
+          "to": 5,
+          "description": "Start a temperature conversion"
+        },
+        {
+          "name": "RS2",
+          "from": 4,
+          "to": 4,
+          "description": "Rate select, high bit"
+        },
+        {
+          "name": "RS1",
+          "from": 3,
+          "to": 3,
+          "description": "Rate select, low bit"
+        },
+        {
+          "name": "INTCN",
+          "from": 2,
+          "to": 2,
+          "description": "Interrupt control",
+          "values": {
+            "0": "square wave on INT/SQW",
+            "1": "alarm interrupt on INT/SQW"
+          }
+        },
+        {
+          "name": "A2IE",
+          "from": 1,
+          "to": 1,
+          "description": "Alarm 2 interrupt enable"
+        },
+        {
+          "name": "A1IE",
+          "from": 0,
+          "to": 0,
+          "description": "Alarm 1 interrupt enable"
+        }
+      ]
+    },
+    {
+      "address": 15,
+      "name": "Control / Status",
+      "bits": [
+        {
+          "name": "OSF",
+          "from": 7,
+          "to": 7,
+          "description": "Oscillator stop flag: the time may be wrong"
+        },
+        {
+          "name": "EN32kHz",
+          "from": 3,
+          "to": 3,
+          "description": "Enable the 32 kHz output"
+        },
+        {
+          "name": "BSY",
+          "from": 2,
+          "to": 2,
+          "description": "Busy with a temperature conversion"
+        },
+        {
+          "name": "A2F",
+          "from": 1,
+          "to": 1,
+          "description": "Alarm 2 flag"
+        },
+        {
+          "name": "A1F",
+          "from": 0,
+          "to": 0,
+          "description": "Alarm 1 flag"
+        }
+      ]
+    },
+    {
+      "address": 16,
+      "name": "Aging offset",
+      "bits": [
+        {
+          "name": "aging",
+          "from": 0,
+          "to": 7,
+          "description": "Signed offset that trims the oscillator"
+        }
+      ]
+    },
+    {
+      "address": 17,
+      "name": "Temperature (MSB)",
+      "bits": [
+        {
+          "name": "integer part",
+          "from": 0,
+          "to": 7,
+          "description": "Signed whole degrees Celsius"
+        }
+      ]
+    },
+    {
+      "address": 18,
+      "name": "Temperature (LSB)",
+      "bits": [
+        {
+          "name": "fraction",
+          "from": 6,
+          "to": 7,
+          "description": "Quarter degrees (0.25 per step)"
+        }
+      ]
+    }
+  ]
+}

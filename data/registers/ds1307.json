@@ -1,0 +1,178 @@
+{
+  "format": "t48-registers/1",
+  "device": "DS1307",
+  "description": "Serial real-time clock (I2C address 0x68). Time and date are stored as BCD.",
+  "source": "Manufacturer datasheet, entered by hand. Not verified against a device.",
+  "verified": false,
+  "width": 8,
+  "registers": [
+    {
+      "address": 0,
+      "name": "Seconds",
+      "bits": [
+        {
+          "name": "CH",
+          "from": 7,
+          "to": 7,
+          "description": "Clock halt: 1 stops the oscillator",
+          "values": {
+            "0": "clock running",
+            "1": "clock halted"
+          }
+        },
+        {
+          "name": "10 seconds",
+          "from": 4,
+          "to": 6
+        },
+        {
+          "name": "seconds",
+          "from": 0,
+          "to": 3
+        }
+      ]
+    },
+    {
+      "address": 1,
+      "name": "Minutes",
+      "bits": [
+        {
+          "name": "10 minutes",
+          "from": 4,
+          "to": 6
+        },
+        {
+          "name": "minutes",
+          "from": 0,
+          "to": 3
+        }
+      ]
+    },
+    {
+      "address": 2,
+      "name": "Hours",
+      "bits": [
+        {
+          "name": "12/24",
+          "from": 6,
+          "to": 6,
+          "description": "Hour format",
+          "values": {
+            "0": "24-hour mode",
+            "1": "12-hour mode"
+          }
+        },
+        {
+          "name": "AM/PM or 20 hour",
+          "from": 5,
+          "to": 5,
+          "description": "AM/PM in 12-hour mode (1 = PM), second 10-hour bit in 24-hour mode"
+        },
+        {
+          "name": "10 hour",
+          "from": 4,
+          "to": 4
+        },
+        {
+          "name": "hours",
+          "from": 0,
+          "to": 3
+        }
+      ]
+    },
+    {
+      "address": 3,
+      "name": "Day",
+      "bits": [
+        {
+          "name": "day",
+          "from": 0,
+          "to": 2,
+          "description": "Day of the week, 1 to 7"
+        }
+      ]
+    },
+    {
+      "address": 4,
+      "name": "Date",
+      "bits": [
+        {
+          "name": "10 date",
+          "from": 4,
+          "to": 5
+        },
+        {
+          "name": "date",
+          "from": 0,
+          "to": 3
+        }
+      ]
+    },
+    {
+      "address": 5,
+      "name": "Month",
+      "bits": [
+        {
+          "name": "10 month",
+          "from": 4,
+          "to": 4
+        },
+        {
+          "name": "month",
+          "from": 0,
+          "to": 3
+        }
+      ]
+    },
+    {
+      "address": 6,
+      "name": "Year",
+      "bits": [
+        {
+          "name": "10 year",
+          "from": 4,
+          "to": 7
+        },
+        {
+          "name": "year",
+          "from": 0,
+          "to": 3
+        }
+      ]
+    },
+    {
+      "address": 7,
+      "name": "Control",
+      "bits": [
+        {
+          "name": "OUT",
+          "from": 7,
+          "to": 7,
+          "description": "Output level when the square wave is disabled"
+        },
+        {
+          "name": "SQWE",
+          "from": 4,
+          "to": 4,
+          "description": "Square-wave enable",
+          "values": {
+            "0": "disabled",
+            "1": "enabled"
+          }
+        },
+        {
+          "name": "RS1",
+          "from": 1,
+          "to": 1,
+          "description": "Rate select, high bit: RS1 RS0 = 00: 1 Hz, 01: 4.096 kHz, 10: 8.192 kHz, 11: 32.768 kHz"
+        },
+        {
+          "name": "RS0",
+          "from": 0,
+          "to": 0,
+          "description": "Rate select, low bit"
+        }
+      ]
+    }
+  ]
+}
