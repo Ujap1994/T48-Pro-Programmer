@@ -16,6 +16,7 @@ The CLI uses the same engine as the app. It is meant for scripts and for other p
 | `t48 read --chip <id> --out <file>` | Read the whole chip into a file |
 | `t48 write --chip <id> --in <file>` | Write a file to a chip: safety checks, automatic backup, write, verify |
 | `t48 verify --chip <id> --in <file>` | Compare a chip with a file |
+| `t48 job <profile.json>` | Run a profile that was saved in the app: read, write or verify with the chip and file stored in it (see [Profiles](#profiles-t48-job)) |
 | `t48 calc <expression>` | Programmer's calculator. Options: `--bits 8\|16\|32\|64` (default 32), `--signed`. Put `--` before an expression that starts with a minus sign |
 | `t48 checksum <file>` | CRC (9 variants), sums, MD5, SHA-1, SHA-256. Choose with `--algo crc32,md5` |
 | `t48 diff <a> <b>` | Compare two files. Exit code `5` when they differ; the differing ranges are listed |
@@ -33,6 +34,31 @@ exists for several manufacturers is refused with a list of the full ids. Find id
 | `--backup-dir <dir>` | Folder for the automatic backup (default `./t48-backups`) |
 | `--dry-run` | Run the safety checks and the size check, write nothing |
 | `--force` | Continue although a safety check failed. Cannot make an unsupported chip programmable |
+
+### Profiles (`t48 job`)
+
+A profile is a small JSON file (`"schema": "t48-profile/1"`) with a chip, an action (`read`, `write` or
+`verify`) and, for write and verify, an image file: its path, size and SHA-256 at the time the profile was
+saved. The app stores its profiles in the `profiles` folder of its data folder (the Profiles tab shows the
+exact path); any such file, or one you write yourself, can be run from the command line:
+
+```sh
+t48 job clock-firmware.json --backup-dir ./backups      # write: checks, backup, write, verify
+t48 job check-clock.json                                # verify; exit code 5 on a mismatch
+t48 job dump-clock.json --out dump.bin                  # read
+```
+
+The same safety rules as `write` apply, and a few more:
+
+- A relative image path is resolved against the folder of the profile file.
+- If the image file **changed** since the profile was saved, nothing is written (exit `2`, error code
+  `PROFILE_IMAGE_CHANGED`). Run again with `--accept-changed` to use the file as it is now. A **missing** file is
+  `PROFILE_IMAGE_MISSING`.
+- A profile can **never** switch safety checks off: a profile that contains `force`, and `t48 job … --force`,
+  are refused. A chip this version cannot program (`UNSUPPORTED_CHIP`), an unknown chip, and an image of the
+  wrong size (`SIZE_MISMATCH`) are refused before the programmer is touched. A broken file is `PROFILE_INVALID`.
+- Options: `--out FILE` (required for `read`), `--backup-dir DIR`, `--dry-run` (write profiles), `--accept-changed`,
+  `--json`. The JSON result has the fields of `read`, `write` or `verify` plus `profile` (the name) and `action`.
 
 ### Global options
 
@@ -70,7 +96,8 @@ Every command prints one object. `ok` tells success; on failure `error.code` is 
   "message": "The file has 8191 bytes, but 24LC64 holds exactly 8192 bytes (0x2000)." } }
 ```
 
-Error codes: `USAGE`, `CALC_ERROR`, `FORMAT_ERROR`, `INVALID_DATA`, `UNSUPPORTED_CHIP`, `DEVICE_NOT_FOUND`, `DEVICE_BUSY`,
+Error codes: `USAGE`, `CALC_ERROR`, `FORMAT_ERROR`, `INVALID_DATA`, `UNSUPPORTED_CHIP`, `PROFILE_INVALID`,
+`PROFILE_IMAGE_MISSING`, `PROFILE_IMAGE_CHANGED`, `SIZE_MISMATCH`, `UNKNOWN_CHIP`, `DEVICE_NOT_FOUND`, `DEVICE_BUSY`,
 `DEVICE_ACCESS`, `DEVICE_LOST`, `TRANSPORT`, `PREFLIGHT_FAILED`, `VERIFY_FAILED`, `OVERCURRENT`,
 `ABORTED`, `ERROR`. A failed safety check also carries the `preflight` report.
 

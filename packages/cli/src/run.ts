@@ -21,6 +21,7 @@ import {
 import { readChipsFile } from "@t48/core/chips-file";
 import { CalcError, FormatError } from "@t48/core/tools";
 import { UsageError, readInput } from "./common";
+import { ProfileProblem, prepareJob } from "./job";
 import { detectLang, translator } from "./i18n";
 import { toolCommand } from "./tools-commands";
 
@@ -60,6 +61,7 @@ const OPTIONS = {
   algo: { type: "string" },
   to: { type: "string" },
   start: { type: "string" },
+  "accept-changed": { type: "boolean" },
 } as const;
 
 function defaultChips(env: Record<string, string | undefined>): ChipDatabase {
@@ -115,6 +117,7 @@ function toFailure(error: unknown): Failure {
   if (error instanceof CalcError) return { code: "CALC_ERROR", exit: 2, message: error.message };
   if (error instanceof FormatError)
     return { code: "FORMAT_ERROR", exit: 2, message: error.message };
+  if (error instanceof ProfileProblem) return { code: error.code, exit: 2, message: error.message };
   const failure = describeFailure(error);
   return { ...failure, exit: EXIT_CODES[failure.code] ?? 1 };
 }
@@ -160,6 +163,93 @@ export async function run(argv: string[], io: CliIo, deps: CliDeps): Promise<num
     }
   };
   const loadChips = (): ChipDatabase => (deps.loadChips ?? (() => defaultChips(env)))();
+
+  const doRead = async (
+    chip: ChipEntry,
+    out: string,
+    extra: Record<string, unknown> = {},
+  ): Promise<number> => {
+    const data = await withDevice((d) => readChip(d, chip, events()));
+    await writeFile(out, data);
+    emit(
+      { ok: true, command, ...extra, chip: chip.id, bytes: data.length, file: out },
+      t("read.done", { bytes: data.length, chip: chip.name, file: out }),
+    );
+    return 0;
+  };
+
+  const doVerify = async (
+    chip: ChipEntry,
+    expected: Uint8Array,
+    extra: Record<string, unknown> = {},
+  ): Promise<number> => {
+    const result = await withDevice((d) => verifyChip(d, chip, expected, events()));
+    if (result.ok) {
+      emit({ ok: true, command, ...extra }, t("verify.ok"));
+      return 0;
+    }
+    emit(
+      {
+        ok: false,
+        command,
+        ...extra,
+        firstMismatch: result.firstMismatch,
+        expected: result.expected,
+        actual: result.actual,
+      },
+      t("verify.mismatch", { address: result.firstMismatch.toString(16) }),
+    );
+    return 5;
+  };
+
+  const doWrite = async (
+    chip: ChipEntry,
+    data: Uint8Array,
+    force: boolean,
+    extra: Record<string, unknown> = {},
+  ): Promise<number> => {
+    const fit = checkWriteSize(chip, data.length);
+    if (!fit.ok) throw new InvalidDataError(fit.reason);
+    if (values["dry-run"]) {
+      const report = await withDevice((d) => preflight(d, chip));
+      emit(
+        {
+          ok: report.ok,
+          command,
+          ...extra,
+          dryRun: true,
+          chip: chip.id,
+          bytes: data.length,
+          preflight: report,
+        },
+        [
+          t("write.dryrun"),
+          ...report.checks.map((c) => `  ${c.id}: ${c.status} - ${c.message}`),
+        ].join("\n"),
+      );
+      return report.ok ? 0 : 4;
+    }
+    const result = await withDevice((d) =>
+      safeWrite(d, chip, data, {
+        ...events(),
+        backupDir: values["backup-dir"] ?? "t48-backups",
+        force,
+      }),
+    );
+    emit(
+      {
+        ok: true,
+        command,
+        ...extra,
+        chip: chip.id,
+        verified: true,
+        backup: result.backup.fileName,
+        preflight: result.report,
+      },
+      t("write.done", { chip: chip.name, backup: result.backup.fileName }),
+    );
+    return 0;
+  };
 
   try {
     switch (command) {
@@ -209,78 +299,39 @@ export async function run(argv: string[], io: CliIo, deps: CliDeps): Promise<num
       }
       case "read": {
         const chip = resolveChip(loadChips(), values.chip);
-        const out = values.out;
-        if (!out) throw new UsageError("Missing --out FILE.");
-        const data = await withDevice((d) => readChip(d, chip, events()));
-        await writeFile(out, data);
-        emit(
-          { ok: true, command, chip: chip.id, bytes: data.length, file: out },
-          t("read.done", { bytes: data.length, chip: chip.name, file: out }),
-        );
-        return 0;
+        if (!values.out) throw new UsageError("Missing --out FILE.");
+        return await doRead(chip, values.out);
       }
       case "verify": {
         const chip = resolveChip(loadChips(), values.chip);
-        const expected = await readInput(values.in);
-        const result = await withDevice((d) => verifyChip(d, chip, expected, events()));
-        if (result.ok) {
-          emit({ ok: true, command }, t("verify.ok"));
-          return 0;
-        }
-        emit(
-          {
-            ok: false,
-            command,
-            firstMismatch: result.firstMismatch,
-            expected: result.expected,
-            actual: result.actual,
-          },
-          t("verify.mismatch", { address: result.firstMismatch.toString(16) }),
-        );
-        return 5;
+        return await doVerify(chip, await readInput(values.in));
       }
       case "write": {
         const chip = resolveChip(loadChips(), values.chip);
         const data = await readInput(values.in);
         const fit = checkWriteSize(chip, data.length);
         if (!fit.ok) throw new InvalidDataError(fit.reason);
-        if (values["dry-run"]) {
-          const report = await withDevice((d) => preflight(d, chip));
-          emit(
-            {
-              ok: report.ok,
-              command,
-              dryRun: true,
-              chip: chip.id,
-              bytes: data.length,
-              preflight: report,
-            },
-            [
-              t("write.dryrun"),
-              ...report.checks.map((c) => `  ${c.id}: ${c.status} - ${c.message}`),
-            ].join("\n"),
+        return await doWrite(chip, data, values.force === true);
+      }
+      case "job": {
+        // A profile can never switch safety checks off, so --force is refused here.
+        if (values.force) {
+          throw new UsageError(
+            "A profile cannot be run with --force: its safety checks cannot be switched off.",
           );
-          return report.ok ? 0 : 4;
         }
-        const result = await withDevice((d) =>
-          safeWrite(d, chip, data, {
-            ...events(),
-            backupDir: values["backup-dir"] ?? "t48-backups",
-            force: values.force === true,
-          }),
-        );
-        emit(
-          {
-            ok: true,
-            command,
-            chip: chip.id,
-            verified: true,
-            backup: result.backup.fileName,
-            preflight: result.report,
-          },
-          t("write.done", { chip: chip.name, backup: result.backup.fileName }),
-        );
-        return 0;
+        const file = rest[0];
+        if (!file) throw new UsageError("Missing the profile file. Usage: t48 job FILE.json");
+        const { profile, chip, data } = await prepareJob(file, loadChips(), {
+          acceptChanged: values["accept-changed"] === true,
+        });
+        const extra = { profile: profile.name, action: profile.action };
+        if (profile.action === "read") {
+          if (!values.out) throw new UsageError("A read profile needs --out FILE.");
+          return await doRead(chip, values.out, extra);
+        }
+        if (profile.action === "verify") return await doVerify(chip, data!, extra);
+        return await doWrite(chip, data!, false, extra);
       }
       case "calc":
       case "checksum":

@@ -177,6 +177,8 @@ export interface T48Api {
       locale: string;
       platform: string;
       backupDir: string;
+      /** Where the profile files (`*.json`) are stored; `t48 job` can run them. */
+      profilesDir: string;
     }>;
   };
 }

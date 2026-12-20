@@ -54,6 +54,10 @@ function defaultBackupDir(): string {
   );
 }
 
+function profilesDir(): string {
+  return join(app.getPath("userData"), "profiles");
+}
+
 function chipsPath(): string {
   return app.isPackaged
     ? join(process.resourcesPath, "chips.json")
@@ -263,7 +267,7 @@ function registerIpc(
   });
   // Profiles: the main process shows the file dialogs itself, so no path ever comes from the renderer.
   const profiles = new ProfileService({
-    dir: join(app.getPath("userData"), "profiles"),
+    dir: profilesDir(),
     chips,
     pickOpenPath: async () => {
       const picked = await dialog.showOpenDialog(window!, { properties: ["openFile"] });
@@ -336,6 +340,7 @@ function registerIpc(
     locale: app.getLocale(),
     platform: process.platform,
     backupDir: settings.get().backupDir ?? defaultBackupDir(),
+    profilesDir: profilesDir(),
   }));
 }
 

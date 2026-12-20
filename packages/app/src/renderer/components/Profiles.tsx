@@ -14,6 +14,8 @@ export function Profiles(props: {
   onRun: (id: string) => void;
   /** True while a job runs: nothing new can be started then. */
   busy: boolean;
+  /** The folder with the profile files. */
+  folder: string;
 }) {
   const t = useT();
   const lang = useLang();
@@ -53,6 +55,9 @@ export function Profiles(props: {
     <section className="card profiles" aria-label={t("profiles.title")}>
       <h2>{t("profiles.title")}</h2>
       <p className="muted small">{t("profiles.intro")}</p>
+      <p className="muted small">
+        {t("profiles.folder")} <code>{props.folder}</code>
+      </p>
       <div className="button-row">
         <button className="primary" onClick={props.onNew}>
           {t("profiles.new")}

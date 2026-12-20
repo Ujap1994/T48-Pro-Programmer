@@ -57,6 +57,7 @@ export function App() {
     simulator: boolean;
     locale: string;
     backupDir: string;
+    profilesDir: string;
   }>();
   const lang = pickLanguage(settings.language, info?.locale ?? navigator.language);
   useEffect(() => {
@@ -80,7 +81,7 @@ function Main({
 }: {
   settings: AppSettings;
   setSettings: (s: AppSettings) => void;
-  info: { version: string; simulator: boolean; backupDir: string } | undefined;
+  info: { version: string; simulator: boolean; backupDir: string; profilesDir: string } | undefined;
 }) {
   const t = useT();
   const [device, setDevice] = useState<DeviceState>();
@@ -470,6 +471,7 @@ function Main({
           <Profiles
             key={profilesRev}
             busy={job !== undefined}
+            folder={info?.profilesDir ?? ""}
             onNew={() => setProfileDialog(editor ? "buffer" : "pick")}
             onRun={(id) => void runProfile(id)}
           />

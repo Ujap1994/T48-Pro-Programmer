@@ -198,6 +198,8 @@ export const de: Record<keyof typeof en, string> = {
   "profiles.title": "Profile",
   "profiles.intro":
     "Ein Profil merkt sich Chip, Aktion und Datei, damit sich ein Auftrag mit einem Klick wiederholen lässt. Schreiben fragt weiterhin nach und legt vorher eine Sicherung an.",
+  "profiles.folder":
+    "Die Profildateien liegen im Ordner unten. Die Kommandozeile kann sie mit t48 job DATEI.json ausführen.",
   "profiles.new": "Neues Profil…",
   "profiles.empty":
     "Noch keine Profile. Wähle einen Chip und lege hier eines an, oder nutze „Als Profil speichern…“ im Chip-Tab.",

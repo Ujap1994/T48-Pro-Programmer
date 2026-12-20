@@ -48,6 +48,7 @@ test("a write profile runs through the normal confirmation and writes the chip",
   await selectChip(win, "24LC64");
   const file = await tempFile("clock.bin", marker);
   await createProfile(s, { name: "Clock firmware", action: "Write file to chip", file });
+  await expect(win.locator(".profiles")).toContainText("t48 job FILE.json");
   const row = rows(win).first();
   await expect(row).toContainText("Clock firmware");
   await expect(row).toContainText("24LC64");
