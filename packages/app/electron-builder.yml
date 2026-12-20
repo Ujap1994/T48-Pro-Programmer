@@ -18,6 +18,10 @@ extraResources:
   - from: ../../data/chips.json
     to: chips.json
 
+# The npm package is "@t48/app"; Snap (and other formats) need a plain name.
+extraMetadata:
+  name: t48-pro-programmer
+
 asar: true
 # Native USB bindings must live outside the asar archive to be loadable.
 asarUnpack:
@@ -56,7 +60,7 @@ linux:
   maintainer: T48 Pro Programmer contributors
   synopsis: Programmer software for the XGecu T48
   description: Unofficial open-source programmer software for the XGecu T48 chip programmer.
-  target: [AppImage, deb, rpm, pacman, tar.gz]
+  target: [AppImage, deb, rpm, pacman, tar.gz, flatpak, snap]
   artifactName: T48-Pro-Programmer-${version}-linux-${arch}.${ext}
 
 # Package names must be plain lower-case words: rpm and pacman reject the product name with spaces.
@@ -75,3 +79,31 @@ pacman:
   packageName: t48-pro-programmer
   fpm:
     - ../../packaging/linux/60-t48-programmer.rules=/usr/lib/udev/rules.d/60-t48-programmer.rules
+
+# Flatpak: only what the app needs. The programmer is a USB device (--device=all; the udev rule on the host
+# still gives your user access), backups go to Documents, the update check needs the network.
+flatpak:
+  runtime: org.freedesktop.Platform
+  runtimeVersion: "24.08"
+  sdk: org.freedesktop.Sdk
+  base: org.electronjs.Electron2.BaseApp
+  baseVersion: "24.08"
+  finishArgs:
+    - --socket=wayland
+    - --socket=x11
+    - --share=ipc
+    - --device=dri
+    - --device=all
+    - --share=network
+    - --filesystem=xdg-documents
+    - --talk-name=org.freedesktop.Notifications
+
+# Snap (x64): the USB interface is a plug that a locally installed snap must connect by hand:
+#   sudo snap connect t48-pro-programmer:raw-usb
+snap:
+  confinement: strict
+  grade: stable
+  plugs:
+    - default
+    - raw-usb
+    - removable-media

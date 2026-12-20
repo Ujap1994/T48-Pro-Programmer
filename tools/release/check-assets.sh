@@ -41,7 +41,9 @@ case "$1" in
     need "-setup.exe"; need "-portable.exe"
     ;;
   linux-*)
-    for ext in .AppImage .deb .rpm .pacman .tar.gz; do need "$ext"; done
+    for ext in .AppImage .deb .rpm .pacman .tar.gz .flatpak; do need "$ext"; done
+    # The snap is built for x64 only for now (the quick template is not available for arm64).
+    if [ "$1" = "linux-x64" ]; then need ".snap"; fi
     deb="$(pick .deb)"; rpmf="$(pick .rpm)"; pac="$(pick .pacman)"
     udev="60-t48-programmer.rules"
     if [ -n "$deb" ] && command -v dpkg-deb >/dev/null; then
@@ -51,6 +53,12 @@ case "$1" in
     if [ -n "$rpmf" ] && command -v rpm >/dev/null; then
       [ "$(rpm -qp --qf '%{NAME}' "$rpmf" 2>/dev/null)" = "t48-pro-programmer" ] || fail "rpm: wrong package name"
       output_has "$udev" rpm -qpl "$rpmf" || fail "rpm: the udev rule is missing"
+    fi
+    snapf="$(pick .snap)"
+    if [ -n "$snapf" ] && command -v unsquashfs >/dev/null; then
+      yaml="$(unsquashfs -cat "$snapf" meta/snap.yaml 2>/dev/null)"
+      grep -q "^name: t48-pro-programmer$" <<<"$yaml" || fail "snap: wrong snap name"
+      grep -q "raw-usb" <<<"$yaml" || fail "snap: the raw-usb plug is missing"
     fi
     if [ -n "$pac" ] && command -v bsdtar >/dev/null; then
       output_has "pkgname = t48-pro-programmer" bsdtar -xOf "$pac" .PKGINFO || fail "pacman: wrong package name"

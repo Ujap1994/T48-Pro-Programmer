@@ -46,12 +46,12 @@ jobs:
           - {
               name: linux-x64,
               os: ubuntu-latest,
-              args: "--linux AppImage deb rpm pacman tar.gz --x64",
+              args: "--linux AppImage deb rpm pacman tar.gz flatpak snap --x64",
             }
           - {
               name: linux-arm64,
               os: ubuntu-24.04-arm,
-              args: "--linux AppImage deb rpm pacman tar.gz --arm64",
+              args: "--linux AppImage deb rpm pacman tar.gz flatpak --arm64",
               system_fpm: "true",
             }
     steps:
@@ -64,7 +64,13 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y rpm libarchive-tools xvfb
+          sudo apt-get install -y rpm libarchive-tools xvfb squashfs-tools
+      - name: Flatpak tools and runtimes
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y flatpak flatpak-builder
+          sudo flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install -y --noninteractive flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08 org.electronjs.Electron2.BaseApp//24.08
       - name: System fpm (needed for arm64 Linux packages)
         if: matrix.system_fpm == 'true'
         run: |
