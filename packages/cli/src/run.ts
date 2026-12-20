@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
@@ -19,7 +19,10 @@ import {
   type Transport,
 } from "@t48/core";
 import { readChipsFile } from "@t48/core/chips-file";
+import { CalcError, FormatError } from "@t48/core/tools";
+import { UsageError, readInput } from "./common";
 import { detectLang, translator } from "./i18n";
+import { toolCommand } from "./tools-commands";
 
 export interface CliIo {
   stdout(text: string): void;
@@ -34,8 +37,6 @@ export interface CliDeps {
   signal?: AbortSignal;
   env?: Record<string, string | undefined>;
 }
-
-class UsageError extends Error {}
 
 const OPTIONS = {
   json: { type: "boolean" },
@@ -54,6 +55,11 @@ const OPTIONS = {
   package: { type: "string" },
   support: { type: "string" },
   limit: { type: "string" },
+  bits: { type: "string" },
+  signed: { type: "boolean" },
+  algo: { type: "string" },
+  to: { type: "string" },
+  start: { type: "string" },
 } as const;
 
 function defaultChips(env: Record<string, string | undefined>): ChipDatabase {
@@ -106,6 +112,9 @@ const EXIT_CODES: Readonly<Record<string, number>> = {
 
 function toFailure(error: unknown): Failure {
   if (error instanceof UsageError) return { code: "USAGE", exit: 2, message: error.message };
+  if (error instanceof CalcError) return { code: "CALC_ERROR", exit: 2, message: error.message };
+  if (error instanceof FormatError)
+    return { code: "FORMAT_ERROR", exit: 2, message: error.message };
   const failure = describeFailure(error);
   return { ...failure, exit: EXIT_CODES[failure.code] ?? 1 };
 }
@@ -273,6 +282,11 @@ export async function run(argv: string[], io: CliIo, deps: CliDeps): Promise<num
         );
         return 0;
       }
+      case "calc":
+      case "checksum":
+      case "diff":
+      case "convert":
+        return await toolCommand(command, rest, values, emit);
       default:
         throw new UsageError(`Unknown command "${command}". Run: t48 --help`);
     }
@@ -286,14 +300,5 @@ export async function run(argv: string[], io: CliIo, deps: CliDeps): Promise<num
       io.stderr(`${failure.message}\n`);
     }
     return failure.exit;
-  }
-}
-
-async function readInput(path: string | undefined): Promise<Uint8Array> {
-  if (!path) throw new UsageError("Missing --in FILE.");
-  try {
-    return new Uint8Array(await readFile(path));
-  } catch {
-    throw new UsageError(`Cannot read the file "${path}".`);
   }
 }

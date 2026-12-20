@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./usb-node": "./src/transport/usb-node.ts",
     "./chips-file": "./src/chips/file.ts",
-    "./chips-package": "./src/chips/package.ts"
+    "./chips-package": "./src/chips/package.ts",
+    "./tools": "./src/tools/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

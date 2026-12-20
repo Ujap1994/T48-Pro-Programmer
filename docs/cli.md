@@ -16,6 +16,10 @@ The CLI uses the same engine as the app. It is meant for scripts and for other p
 | `t48 read --chip <id> --out <file>` | Read the whole chip into a file |
 | `t48 write --chip <id> --in <file>` | Write a file to a chip: safety checks, automatic backup, write, verify |
 | `t48 verify --chip <id> --in <file>` | Compare a chip with a file |
+| `t48 calc <expression>` | Programmer's calculator. Options: `--bits 8\|16\|32\|64` (default 32), `--signed`. Put `--` before an expression that starts with a minus sign |
+| `t48 checksum <file>` | CRC (9 variants), sums, MD5, SHA-1, SHA-256. Choose with `--algo crc32,md5` |
+| `t48 diff <a> <b>` | Compare two files. Exit code `5` when they differ; the differing ranges are listed |
+| `t48 convert <in> <out>` | Convert between binary, Intel HEX and S-record. The target comes from `--to bin\|ihex\|srec` or the extension (`.bin`, `.hex`, `.srec`, `.s19`); `--start N` sets the start address |
 
 ### Choosing the chip
 
@@ -66,7 +70,7 @@ Every command prints one object. `ok` tells success; on failure `error.code` is 
   "message": "The file has 8191 bytes, but 24LC64 holds exactly 8192 bytes (0x2000)." } }
 ```
 
-Error codes: `USAGE`, `INVALID_DATA`, `UNSUPPORTED_CHIP`, `DEVICE_NOT_FOUND`, `DEVICE_BUSY`,
+Error codes: `USAGE`, `CALC_ERROR`, `FORMAT_ERROR`, `INVALID_DATA`, `UNSUPPORTED_CHIP`, `DEVICE_NOT_FOUND`, `DEVICE_BUSY`,
 `DEVICE_ACCESS`, `DEVICE_LOST`, `TRANSPORT`, `PREFLIGHT_FAILED`, `VERIFY_FAILED`, `OVERCURRENT`,
 `ABORTED`, `ERROR`. A failed safety check also carries the `preflight` report.
 
@@ -100,6 +104,15 @@ fi
 
 Programming an RTC or other devices through the adapter sockets is planned (see the
 [Roadmap](../ROADMAP.md)); it depends on measurements of the programmer's pin timing.
+
+The commands `calc`, `checksum`, `diff` and `convert` work on numbers and files and need no programmer.
+
+```sh
+t48 calc "0xFF & (1 << 4)"                 # 16
+t48 calc --bits 8 --signed --json -- -1    # hex FF
+t48 checksum dump.bin --algo crc32,sha256
+t48 convert dump.bin dump.hex --start 0x8000
+```
 
 ## Running from a source checkout
 
