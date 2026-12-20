@@ -106,9 +106,7 @@ test("documentation screenshots", async () => {
   await win.locator(".profile-row").first().waitFor();
   await win
     .locator(".profiles code")
-    .evaluate(
-      (el) => (el.textContent = "~/Library/Application Support/T48 Pro Programmer/profiles"),
-    );
+    .evaluate((el) => (el.textContent = "~/Library/Application Support/@t48/app/profiles"));
   await shot(win, "14-profiles.png");
 
   await win.getByRole("tab", { name: "History" }).click();
