@@ -1,8 +1,8 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
-import { launch, selectChip, stubOpenDialog } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { launch, selectChip, stubOpenDialog, stubSaveDialog } from "./helpers";
 
 /** Collects page errors so every flow also proves that nothing threw. */
 function watchErrors(win: Page): string[] {
@@ -20,15 +20,6 @@ async function readChipIntoEditor(win: Page): Promise<void> {
 }
 
 const cell = (win: Page, offset: number) => win.locator(`.ed-bytes [data-offset="${offset}"]`);
-
-async function stubSaveDialog(app: ElectronApplication, file: string): Promise<void> {
-  await app.evaluate(({ dialog }, path) => {
-    dialog.showSaveDialog = (async () => ({
-      canceled: false,
-      filePath: path,
-    })) as typeof dialog.showSaveDialog;
-  }, file);
-}
 
 test("calculator: expressions, errors and the clickable bit grid", async () => {
   const { app, win } = await launch();

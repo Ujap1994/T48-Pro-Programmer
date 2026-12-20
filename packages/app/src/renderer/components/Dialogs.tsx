@@ -5,17 +5,21 @@ import type { AppSettings, UpdateInfo } from "../../shared/api";
 export function ConfirmWrite({
   chip,
   bytes,
+  profile,
   onConfirm,
   onCancel,
 }: {
   chip: string;
   bytes: string;
+  /** The profile this write was started from, if any. */
+  profile?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   const t = useT();
   return (
     <Modal title={t("confirm.write.title")} onClose={onCancel}>
+      {profile && <p className="muted">{t("confirm.write.profile", { name: profile })}</p>}
       <p>{t("confirm.write.body", { bytes, chip })}</p>
       <p className="warning">{t("confirm.write.notChecked")}</p>
       <div className="modal-actions">

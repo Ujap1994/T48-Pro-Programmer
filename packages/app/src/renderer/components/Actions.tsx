@@ -32,6 +32,7 @@ export function Actions(props: {
   onSave: () => void;
   onWrite: () => void;
   onVerify: () => void;
+  onSaveProfile: () => void;
   onCancel: () => void;
 }) {
   const t = useT();
@@ -59,6 +60,13 @@ export function Actions(props: {
         </button>
         <button disabled={running || !buffer} onClick={props.onSave}>
           {t("actions.saveFile")}
+        </button>
+        <button
+          disabled={running || needChip}
+          title={needChip ? t("actions.needChip") : undefined}
+          onClick={props.onSaveProfile}
+        >
+          {t("actions.saveProfile")}
         </button>
         <span className="spacer" />
         <button className="danger" disabled={!canWrite} title={fileReason} onClick={props.onWrite}>

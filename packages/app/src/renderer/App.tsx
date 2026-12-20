@@ -10,6 +10,8 @@ import { Actions, type JobView, type Message } from "./components/Actions";
 import { Calculator } from "./components/Calculator";
 import { Editor } from "./components/Editor";
 import { History } from "./components/History";
+import { ChangedImageDialog, NewProfileDialog } from "./components/ProfileDialogs";
+import { Profiles, baseName } from "./components/Profiles";
 import { Registers } from "./components/Registers";
 import { Tabs, type TabId } from "./components/Tabs";
 import { ChipDetail } from "./components/ChipDetail";
@@ -29,6 +31,7 @@ import type {
   DeviceState,
   JobOutcome,
   JobSpec,
+  ProfileView,
   UpdateInfo,
 } from "../shared/api";
 
@@ -100,6 +103,12 @@ function Main({
   const [confirm, setConfirm] = useState<"write" | undefined>();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [update, setUpdate] = useState<UpdateInfo>();
+  /** Bumped when a profile was created, so the (already open) Profiles tab reloads its list. */
+  const [profilesRev, setProfilesRev] = useState(0);
+  const [profileDialog, setProfileDialog] = useState<"pick" | "buffer">();
+  const [changedImage, setChangedImage] = useState<{ view: ProfileView; data: Uint8Array }>();
+  /** The profile a pending or running write belongs to. */
+  const [profileRun, setProfileRun] = useState<{ id: string; name: string }>();
   const running = useRef(false);
 
   const probe = useCallback(async () => {
@@ -158,7 +167,8 @@ function Main({
     };
   };
 
-  const run = async (spec: JobSpec): Promise<void> => {
+  /** Runs a job; resolves with whether it succeeded (a verify mismatch is not a success). */
+  const run = async (spec: JobSpec, forChip: ChipEntry | undefined = chip): Promise<boolean> => {
     running.current = true;
     setMessage(undefined);
     setJob({
@@ -174,11 +184,11 @@ function Main({
     if (!outcome.ok) {
       setMessage(failureMessage(outcome));
       void probe();
-      return;
+      return false;
     }
     const { result: r } = outcome;
     if (r.kind === "read") {
-      loadBuffer(`${chip?.name ?? "chip"}.bin`, r.data);
+      loadBuffer(`${forChip?.name ?? "chip"}.bin`, r.data);
       const kept = r.saved
         ? ` ${t(r.saved.duplicate ? "job.done.read.duplicate" : "job.done.read.saved")}`
         : r.saveError
@@ -187,7 +197,8 @@ function Main({
       setMessage({
         tone: r.saveError ? "info" : "ok",
         text:
-          t("job.done.read", { bytes: formatBytes(r.data.length), chip: chip?.name ?? "" }) + kept,
+          t("job.done.read", { bytes: formatBytes(r.data.length), chip: forChip?.name ?? "" }) +
+          kept,
       });
     } else if (r.kind === "write") {
       setMessage({
@@ -202,7 +213,9 @@ function Main({
         tone: "error",
         text: t("job.done.verifyMismatch", { address: r.firstMismatch.toString(16) }),
       });
+      return false;
     }
+    return true;
   };
 
   /** Makes `data` the buffer of the editor (and the data the chip actions use). */
@@ -254,6 +267,82 @@ function Main({
         }
       })();
     });
+
+  /** Runs a stored profile: the same flow as by hand, nothing is skipped. */
+  const runProfile = async (id: string): Promise<void> => {
+    if (running.current) return;
+    const loaded = await api.profiles.load(id);
+    const fail = (text: string): void => {
+      setTab("chip");
+      setMessage({ tone: "error", text });
+    };
+    if (!loaded) return fail(t("profiles.error.gone"));
+    const { view, data } = loaded;
+    if (view.problem) {
+      const [known] = await api.chips.byIds([view.profile.chipId]);
+      const reason =
+        view.problem.code === "SIZE_MISMATCH"
+          ? t("file.sizeMismatch", {
+              bytes: data?.length ?? view.profile.image?.size ?? 0,
+              expected: known?.codeSize ?? 0,
+            })
+          : t(
+              view.problem.code === "UNKNOWN_CHIP"
+                ? "error.UNKNOWN_CHIP"
+                : "error.UNSUPPORTED_CHIP",
+            );
+      return fail(t("profiles.error.problem", { reason }));
+    }
+    if (view.image === "missing" || (view.profile.action !== "read" && !data))
+      return fail(t("profiles.error.missing"));
+    if (view.image === "changed" && data) {
+      setChangedImage({ view, data });
+      return;
+    }
+    await launchProfile(view, data);
+  };
+
+  const useChangedImage = async (): Promise<void> => {
+    if (!changedImage) return;
+    const { view, data } = changedImage;
+    setChangedImage(undefined);
+    const updated = await api.profiles.accept(view.id);
+    await launchProfile(updated ?? view, data);
+  };
+
+  const launchProfile = async (view: ProfileView, data: Uint8Array | undefined): Promise<void> => {
+    const { profile } = view;
+    const [target] = await api.chips.byIds([profile.chipId]);
+    if (!target) {
+      setTab("chip");
+      setMessage({ tone: "error", text: t("error.UNKNOWN_CHIP") });
+      return;
+    }
+    guard(() => {
+      void (async () => {
+        setTab("chip");
+        setChip(target);
+        setMessage(undefined);
+        if (profile.action !== "read" && data) {
+          loadBuffer(profile.image ? baseName(profile.image.path) : "image.bin", data);
+        }
+        if (!device?.connected) {
+          setMessage({ tone: "info", text: t("actions.needDevice") });
+          return;
+        }
+        if (profile.action === "write") {
+          setProfileRun({ id: view.id, name: profile.name });
+          setConfirm("write");
+          return;
+        }
+        const spec: JobSpec =
+          profile.action === "read"
+            ? { kind: "read", chipId: target.id }
+            : { kind: "verify", chipId: target.id, data: data ?? new Uint8Array() };
+        void api.profiles.markRun(view.id, await run(spec, target));
+      })();
+    });
+  };
 
   const pickFile = (): Promise<{ name: string; data: Uint8Array } | null> => api.files.open();
 
@@ -370,9 +459,20 @@ function Main({
               onVerify={() =>
                 chip && buffer && void run({ kind: "verify", chipId: chip.id, data: buffer.data })
               }
+              onSaveProfile={() => setProfileDialog(buffer ? "buffer" : "pick")}
               onCancel={() => void api.job.cancel()}
             />
           </div>
+        </main>
+      )}
+      {tab === "profiles" && (
+        <main className="page">
+          <Profiles
+            key={profilesRev}
+            busy={job !== undefined}
+            onNew={() => setProfileDialog(editor ? "buffer" : "pick")}
+            onRun={(id) => void runProfile(id)}
+          />
         </main>
       )}
       {tab === "history" && (
@@ -428,11 +528,41 @@ function Main({
         <ConfirmWrite
           chip={chip.name}
           bytes={formatBytes(buffer.data.length)}
-          onCancel={() => setConfirm(undefined)}
-          onConfirm={() => {
+          profile={profileRun?.name}
+          onCancel={() => {
             setConfirm(undefined);
-            void run({ kind: "write", chipId: chip.id, data: buffer.data });
+            setProfileRun(undefined);
           }}
+          onConfirm={() => {
+            const from = profileRun;
+            setConfirm(undefined);
+            setProfileRun(undefined);
+            void run({ kind: "write", chipId: chip.id, data: buffer.data }).then((ok) => {
+              if (from) void api.profiles.markRun(from.id, ok);
+            });
+          }}
+        />
+      )}
+      {profileDialog && (
+        <NewProfileDialog
+          chip={chip}
+          editorData={editor?.data}
+          fileName={fileName}
+          initialSource={profileDialog}
+          onClose={() => setProfileDialog(undefined)}
+          onCreated={() => {
+            setProfileDialog(undefined);
+            setProfilesRev((n) => n + 1);
+            setTab("profiles");
+          }}
+        />
+      )}
+      {changedImage && (
+        <ChangedImageDialog
+          profile={changedImage.view.profile.name}
+          file={baseName(changedImage.view.profile.image?.path ?? "")}
+          onCancel={() => setChangedImage(undefined)}
+          onUse={() => void useChangedImage()}
         />
       )}
       {settingsOpen && (

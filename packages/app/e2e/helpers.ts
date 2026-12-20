@@ -83,6 +83,16 @@ export async function stubOpenDialog(app: ElectronApplication, file: string): Pr
   }, file);
 }
 
+/** Makes the native "save file" dialog return `file` without showing anything. */
+export async function stubSaveDialog(app: ElectronApplication, file: string): Promise<void> {
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showSaveDialog = (async () => ({
+      canceled: false,
+      filePath: path,
+    })) as typeof dialog.showSaveDialog;
+  }, file);
+}
+
 /** Tiny local stand-in for the GitHub releases API. */
 export async function fakeReleaseServer(
   release: Record<string, unknown> | null,
