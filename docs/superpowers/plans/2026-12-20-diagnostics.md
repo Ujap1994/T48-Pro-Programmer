@@ -92,7 +92,7 @@ modify `packages/core/src/t48/errors.ts`, `packages/core/src/failure.ts`, `packa
 **Interfaces — Produces:**
 ```ts
 export type UsbLevel = "ok" | "low" | "bad" | "high";
-export function assessUsbVoltage(volts: number): UsbLevel;     // 4.75–5.25 ok, 4.5–4.75 low, <4.5 bad, >5.25 high (5.5+ still "high")
+export function assessUsbVoltage(volts: number): UsbLevel;     // 4.75–5.25 ok, 4.5–4.75 low, <4.5 bad, >5.25 high
 export type PinClass = "follows" | "held-low" | "held-high" | "unstable";
 export function classifyPin(down: boolean, up: boolean): PinClass;
 export async function scanPins(device: T48Device): Promise<{ classes: PinClass[]; overcurrent: boolean }>;  // pull-down, read, pull-up, read, reset
@@ -106,7 +106,7 @@ each time checking that no other pin shows the tested level; then the VPP and VC
 Over-current while testing a pin driver ends the test with `OvercurrentError` after reset. `finally` always sends reset.
 
 - [ ] **Step 1: Failing tests:** `assessUsbVoltage boundaries`; `classifyPin covers all four cases`; `scanPins on the simulator: all follow, then a stuck-low pin is found`;
-  `the self-test refuses without socketEmpty and sends no driver command`; `a healthy simulator passes with 0 errors and the expected number of checks`;
+  `the self-test refuses without socketEmpty and sends no driver command`; `the self-test sends exactly the 506 requests of the reference fixture (selftest-minipro.requests.jsonl), byte for byte and in order`; `a healthy simulator passes with 0 errors and the expected number of checks`;
   `stuck pins and a broken protection are reported as failed checks (not thrown)`; `abort stops at once and still resets the drivers`;
   `over-current while driving a pin throws OvercurrentError and resets`; `a transport failure mid-test still attempts the reset`.
 - [ ] **Step 2–4:** run (FAIL), implement, run (PASS), typecheck, lint. **Step 5:** Commit `feat(core): pin scan, USB voltage assessment and the empty-socket self-test`.
@@ -129,13 +129,13 @@ T48Api.diagnostics: {
   onEvent(cb: (e: DiagEvent) => void): () => void;
 }
 ```
-`DeviceService` gets `startLive`, `stopLive`, `scan`, `selfTest`, sharing the existing lock (`busy` covers live sessions): a job during Live is refused (`JOB_BUSY`), `startLive` during a job is refused.
+`DeviceService` gets `startLive`, `stopLive`, `scan`, `selfTest`. The self-test is a job (`busy`, the close dialog asks). **Live is not `busy`**: it has its own flag `live`; a job request during Live is refused (`JOB_BUSY`), `startLive` during a job is refused, `closeDecision` gets `live` and closes without asking, `probe()` returns the last known state while live.
 Rates: pins every 200 ms, rails every 1000 ms. `validateSelfTestRequest` accepts only `{ socketEmpty: true }` (anything else is `INVALID_REQUEST`).
 
 - [ ] **Step 1: Failing tests:** `live session emits pin samples about every 200 ms and rails about every second (fake timers)`; `stop ends the session, resets the drivers and frees the lock`;
   `a job request during Live is refused; Live during a job is refused`; `setPulls changes the sampled levels`; `an unplugged device ends the session with an error event`;
   `scan classifies a stuck pin`; `self-test without socketEmpty is refused by the validator and by the service`; `self-test runs as an exclusive job and returns the report`;
-  `closing while live cancels the session`.
+  `closeDecision: a live session closes without asking, a running job or self-test still asks`; `the probe returns the last known state while live (never "in use")`.
 - [ ] **Step 2–4:** run (FAIL), implement, run (PASS), typecheck, lint. **Step 5:** Commit `feat(app): diagnostics session and IPC`.
 
 ### Task 5: Renderer — Diagnostics tab
