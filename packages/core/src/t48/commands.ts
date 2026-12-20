@@ -85,10 +85,15 @@ export function parseVersionResponse(reply: Uint8Array): DeviceInfo {
   };
 }
 
+/** Protocols whose SPI clock the T48 lets the host choose: SPI 25xx (two variants) and AT45. */
+const CLOCK_ADJUSTABLE_PROTOCOLS = new Set([0x03, 0x04, 0x0f]);
+/** The T48 default SPI clock: 8 MHz (0 = 4, 1 = 8, 2 = 15, 3 = 30 MHz). */
+export const DEFAULT_SPI_CLOCK = 0x01;
+
 /** BEGIN_TRANSACTION for a regular (non bit-banged) chip. Powers the chip up. */
 export function buildBeginTransaction(
   chip: ChipEntry,
-  options: { icsp?: number } = {},
+  options: { icsp?: number; spiClock?: number } = {},
 ): Uint8Array {
   const msg = new Uint8Array(64);
   const volts = chip.voltages;
@@ -112,6 +117,10 @@ export function buildBeginTransaction(
     msg[22] = volts & 0xf0;
   }
   if ((volts & 0x80000000) !== 0) msg[22] = Math.floor(volts / 2 ** 16) & 0x0f;
+  if (CLOCK_ADJUSTABLE_PROTOCOLS.has(chip.protocolId)) {
+    msg[24] = 1; // byte 28 only takes effect when this is 1
+    msg[28] = options.spiClock ?? DEFAULT_SPI_CLOCK;
+  }
   putLe(msg, 40, chip.packageDetails, 4);
   putLe(msg, 44, chip.readBuffer, 2);
   putLe(msg, 56, chip.flags, 4);

@@ -1,0 +1,49 @@
+--- a/src/database.c	2026-12-20 13:28:07
++++ b/src/database.c	2026-12-20 13:28:42
+@@ -27,6 +27,8 @@
+ #include "b64/cencode.h"
+ #include "b64/cdecode.h"
+ #include "xml.h"
++#include "minipro.h"
++extern int t48_begin_transaction(minipro_handle_t *handle);
+ #include "database.h"
+ 
+ #ifdef _WIN32
+@@ -1460,6 +1462,37 @@
+ 			    sm->db_data->db_version != sm->db_version)
+ 				return XML_OK;
+ 
++			/* TEST HARNESS: dump the T48 BEGIN message of every alias of this entry */
++			if (sm->print_name && getenv("MP_DUMP_BEGIN")) {
++				const char *p = (const char *)mb_name.b;
++				size_t left = mb_name.z;
++				while (left) {
++					const char *end = memchr(p, ',', left);
++					size_t n = end ? (size_t)(end - p) : left;
++					char alias[128];
++					memset(alias, 0, sizeof(alias));
++					memcpy(alias, p, n < 127 ? n : 127);
++					memset(sm->device, 0, sizeof(*sm->device));
++					strcpy(sm->device->name, alias);
++					if (!load_device(sm->db_data, tag, taglen, sm->device, sm->db_data->db_version)) {
++						static cmdopts_t opts;
++						minipro_handle_t h;
++						memset(&h, 0, sizeof(h));
++						memset(&opts, 0, sizeof(opts));
++						h.device = sm->device;
++						h.cmdopts = &opts;
++						h.usb_handle = (void *)1;
++						printf("CHIP %s\n", alias);
++						t48_begin_transaction(&h);
++					}
++					if (!end) break;
++					left -= (size_t)(end - p) + 1;
++					p = end + 1;
++				}
++				memset(sm->device, 0, sizeof(*sm->device));
++				return XML_OK;
++			}
++
+ 			/* Only print device name */
+ 			if (sm->print_name) {
+ 				/* Print only devices that match the chip ID (SPI autodetect -a) */
