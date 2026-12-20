@@ -122,6 +122,7 @@ async function start(): Promise<void> {
     : undefined;
   const service = new DeviceService({
     createTransport: (): Transport => simulator ?? new UsbTransport(nodeUsbBackend),
+    insertChip: (chip) => simulator?.insert(chip),
     chips,
     backupDir: () => settings.get().backupDir ?? defaultBackupDir(),
     keepReads: () => settings.get().historyKeepReads,

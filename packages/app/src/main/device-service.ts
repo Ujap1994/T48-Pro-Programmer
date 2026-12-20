@@ -43,6 +43,8 @@ const MAX_READ_BYTES = 1024 ** 3;
 
 export interface DeviceServiceDeps {
   createTransport(): Transport;
+  /** Called with the chip of a job before the programmer is opened (the simulator answers that chip's ID). */
+  insertChip?(chip: ChipEntry): void;
   chips: ChipDatabase;
   /** The history lives in the backup folder: backups and reads are the same list. */
   backupDir(): string;
@@ -273,11 +275,21 @@ export class DeviceService {
   }
 
   private async withDevice(spec: JobSpec, chip: ChipEntry, events: JobEvents): Promise<JobOutcome> {
+    this.deps.insertChip?.(chip);
     const device = await T48Device.connect(this.deps.createTransport());
     try {
       switch (spec.kind) {
         case "read":
-          return { ok: true, result: { kind: "read", data: await readChip(device, chip, events) } };
+          return {
+            ok: true,
+            result: {
+              kind: "read",
+              data: await readChip(device, chip, {
+                ...events,
+                chipId: spec.ignoreChipId === true ? "ignore" : "check",
+              }),
+            },
+          };
         case "verify": {
           const result = await verifyChip(device, chip, spec.data, events);
           return { ok: true, result: { kind: "verify", ...result } };

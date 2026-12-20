@@ -60,10 +60,11 @@ export const de: Record<keyof typeof en, string> = {
   "support.listed": "Nur gelistet",
   "support.hint.hardware-verified": "An einem echten T48 mit echtem Chip getestet.",
   "support.hint.trace-verified":
-    "Stimmt mit dem aufgezeichneten Verkehr eines Referenzwerkzeugs überein. Noch nicht an einem echten Chip getestet.",
+    "Kann gelesen werden: Die Leseanfragen stimmen mit denen eines Referenzwerkzeugs überein. Schreiben ist nicht verfügbar, und an einem echten Chip wurde es noch nicht getestet.",
   "support.hint.experimental":
     "Umgesetzt, aber an diesem Chip nicht getestet. Nutze einen Ersatzchip und halte ein Backup bereit.",
-  "support.hint.listed": "In der Chipliste, aber diese Version kann ihn noch nicht programmieren.",
+  "support.hint.listed":
+    "In der Chipliste, aber diese Version kann ihn weder lesen noch programmieren.",
   "insertion.title": "So wird der Chip eingelegt",
   "insertion.pin1": "Pin 1",
   "insertion.lever": "Hebel",
@@ -79,6 +80,8 @@ export const de: Record<keyof typeof en, string> = {
   "actions.openFile": "Datei öffnen…",
   "actions.saveFile": "Speichern unter…",
   "actions.cancel": "Abbrechen",
+  "actions.notReadable": "Dieser Chip ist nur gelistet: Diese Version kann ihn noch nicht lesen.",
+  "actions.readOnly": "Dieser Chip kann in dieser Version gelesen, aber nicht geschrieben werden.",
   "actions.needChip": "Wähle zuerst einen Chip.",
   "actions.needFile": "Öffne zuerst eine Datei.",
   "actions.needDevice": "Verbinde zuerst das T48.",
@@ -101,7 +104,10 @@ export const de: Record<keyof typeof en, string> = {
   "error.DEVICE_LOST": "Verbindung zum Programmer verloren. USB-Kabel prüfen und erneut versuchen.",
   "error.TRANSPORT": "Die USB-Verbindung ist fehlgeschlagen.",
   "error.INVALID_DATA": "Die Daten passen nicht zum Chip.",
-  "error.UNSUPPORTED_CHIP": "Dieser Chip kann in dieser Version nicht programmiert werden.",
+  "error.UNSUPPORTED_CHIP": "Das kann diese Version mit diesem Chip nicht.",
+  "error.CHIP_ID_MISMATCH":
+    "Im Sockel steckt nicht der gewählte Chip. Es wurde nichts gelesen oder verändert.",
+  "job.readIgnoringId": "Trotzdem lesen (Chip-ID ignorieren)",
   "error.OVERCURRENT":
     "Der Programmer meldete Überstrom und hat den Chip stromlos geschaltet. Prüfe Chip und Ausrichtung.",
   "error.PREFLIGHT_FAILED": "Eine Sicherheitsprüfung ist fehlgeschlagen.",

@@ -19,7 +19,18 @@ export function validateJobSpec(raw: unknown): Validation {
   if (typeof r.chipId !== "string" || r.chipId.length === 0 || r.chipId.length > MAX_CHIP_ID) {
     return bad("Invalid chip id.");
   }
-  if (r.kind === "read") return { ok: true, spec: { kind: "read", chipId: r.chipId } };
+  if (r.kind === "read") {
+    if (r.ignoreChipId !== undefined && typeof r.ignoreChipId !== "boolean")
+      return bad("Invalid ignoreChipId flag.");
+    return {
+      ok: true,
+      spec: {
+        kind: "read",
+        chipId: r.chipId,
+        ...(r.ignoreChipId === true ? { ignoreChipId: true } : {}),
+      },
+    };
+  }
   if (!(r.data instanceof Uint8Array)) return bad("The data must be a byte array.");
   if (r.data.length > MAX_DATA_BYTES) return bad("The data is too large.");
   if (r.kind === "verify")

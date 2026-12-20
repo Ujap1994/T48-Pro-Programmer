@@ -166,11 +166,18 @@ export function checkProfileForChip(
   profile: Profile,
   chip: ChipEntry,
 ): { ok: true } | { ok: false; code: "UNSUPPORTED_CHIP" | "SIZE_MISMATCH"; reason: string } {
-  if (chip.support === "listed") {
+  if (!chip.canRead) {
     return {
       ok: false,
       code: "UNSUPPORTED_CHIP",
       reason: `${chip.name} is only listed: this version cannot program it yet.`,
+    };
+  }
+  if (profile.action === "write" && !chip.canWrite) {
+    return {
+      ok: false,
+      code: "UNSUPPORTED_CHIP",
+      reason: `${chip.name} can be read but not written yet: only I2C EEPROMs (24Cxx) can be written in this version.`,
     };
   }
   if (profile.image) {

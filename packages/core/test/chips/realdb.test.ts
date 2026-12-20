@@ -39,7 +39,8 @@ describe("committed chip database (data/chips.json)", () => {
     for (const chip of db.chips) {
       if (chip.support === "hardware-verified") continue;
       const isI2cMemory = chip.type === "memory" && chip.protocolId === 0x01;
-      if (isI2cMemory) expect(chip.support).toBe("experimental");
+      // (The few I2C chips with a second memory area stay listed, see capabilities.test.ts.)
+      if (isI2cMemory) expect(["experimental", "listed"]).toContain(chip.support);
       else expect(["trace-verified", "listed"]).toContain(chip.support);
     }
     expect(db.search("", { support: "experimental" }).length).toBeGreaterThan(100);

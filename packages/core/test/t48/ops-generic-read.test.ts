@@ -107,3 +107,31 @@ describe("reading a trace-verified chip (read-only family)", () => {
     expect(recorder.commands()).toEqual([CMD.VERSION]);
   });
 });
+
+describe("addresses of the read blocks (as the reference tool sends them)", () => {
+  const word = db.chips.find((c) => c.name === "M5M27C102K@DIP40")!; // 16-bit EPROM: word addresses
+  const blockAddresses = (recorder: Recorder) =>
+    recorder.writes
+      .filter((w) => w.endpoint === 0x01 && w.data[0] === CMD.READ)
+      .map((w) => new DataView(w.data.buffer, w.data.byteOffset).getUint32(4, true));
+
+  it("a word-organised chip is addressed in words: the byte address halved", async () => {
+    expect(word).toMatchObject({ support: "trace-verified" });
+    const sim = new SimulatorTransport({ id: { value: word.chipId } });
+    const recorder = new Recorder(sim);
+    await readChip(await T48Device.connect(recorder), word, { chipId: "ignore" });
+    const addresses = blockAddresses(recorder);
+    expect(addresses.slice(0, 3)).toEqual([0, word.readBuffer / 2, word.readBuffer]);
+    expect(addresses).toHaveLength(word.codeSize / word.readBuffer);
+  });
+
+  it("a byte-organised chip is addressed in bytes", async () => {
+    const recorder = new Recorder(new SimulatorTransport({ id: { value: withId.chipId } }));
+    await readChip(await T48Device.connect(recorder), withId);
+    expect(blockAddresses(recorder).slice(0, 3)).toEqual([
+      0,
+      withId.readBuffer,
+      2 * withId.readBuffer,
+    ]);
+  });
+});

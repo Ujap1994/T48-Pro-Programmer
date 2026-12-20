@@ -158,7 +158,11 @@ function Main({
     };
   }, [scope, settings.favoriteChips, settings.recentChips]);
 
-  const failureMessage = (outcome: Extract<JobOutcome, { ok: false }>): Message => {
+  const failureMessage = (
+    outcome: Extract<JobOutcome, { ok: false }>,
+    spec?: JobSpec,
+    forChip?: ChipEntry,
+  ): Message => {
     const { code, message: detail, extra } = outcome.failure;
     if (code === "ABORTED") return { tone: "info", text: t("job.cancelled") };
     const key = `error.${code}`;
@@ -167,6 +171,14 @@ function Main({
       text: t(hasKey(key) ? (key as Key) : "error.ERROR"),
       detail,
       preflight: (extra?.preflight as Message["preflight"]) ?? undefined,
+      // The reference tool lets a read continue "at your own risk" (its -y); a write never offers this.
+      retry:
+        code === "CHIP_ID_MISMATCH" && spec?.kind === "read"
+          ? {
+              label: t("job.readIgnoringId"),
+              run: () => void run({ ...spec, ignoreChipId: true }, forChip),
+            }
+          : undefined,
     };
   };
 
@@ -185,7 +197,7 @@ function Main({
     running.current = false;
     void api.settings.get().then(setSettings); // the job's chip is now a "recent" chip
     if (!outcome.ok) {
-      setMessage(failureMessage(outcome));
+      setMessage(failureMessage(outcome, spec, forChip));
       void probe();
       return false;
     }
@@ -255,8 +267,8 @@ function Main({
         }
         setChip(target);
         loadBuffer(record.fileName, data);
-        if (target.support === "listed") {
-          setMessage({ tone: "error", text: t("error.UNSUPPORTED_CHIP") });
+        if (!target.canWrite) {
+          setMessage({ tone: "error", text: t("actions.readOnly") });
         } else if (data.length !== target.codeSize) {
           setMessage({
             tone: "error",

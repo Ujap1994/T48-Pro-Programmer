@@ -1,4 +1,5 @@
 import { checkWriteSize } from "../chips/database";
+import { dataOffset, hasChipId, isWordOrganised } from "../chips/flags";
 import type { ChipEntry } from "../chips/types";
 import type { T48Device } from "./device";
 import { ChipIdMismatchError, checkChipId } from "./chip-id";
@@ -39,9 +40,15 @@ function assertCan(chip: ChipEntry, operation: "read" | "write"): void {
   }
 }
 
+/** The address the programmer is given for a byte position: 16-bit chips are addressed in words. */
+function deviceAddress(chip: ChipEntry, byteAddress: number): number {
+  const address = byteAddress + dataOffset(chip);
+  return isWordOrganised(chip) ? Math.floor(address / 2) : address;
+}
+
 /** Compares the chip ID (for a chip that has one) unless the job says to ignore it. */
 async function requireChipId(device: T48Device, chip: ChipEntry, events: JobEvents): Promise<void> {
-  if (chip.chipId === 0 || events.chipId === "ignore") return;
+  if (!hasChipId(chip) || events.chipId === "ignore") return;
   const check = await checkChipId(device, chip);
   if (!check.ok) throw new ChipIdMismatchError(check.expected, check.found, check.type);
 }
@@ -79,7 +86,7 @@ export async function readChip(
     for (let address = 0; address < total; address += chip.readBuffer) {
       checkAbort(events);
       const length = Math.min(chip.readBuffer, total - address);
-      data.set(await device.readBlock(address, length), address);
+      data.set(await device.readBlock(deviceAddress(chip, address), length), address);
       await device.checkStatus();
       events.onProgress?.(address + length, total);
     }

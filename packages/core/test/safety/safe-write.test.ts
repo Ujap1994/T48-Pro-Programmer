@@ -122,7 +122,7 @@ describe("safeWrite", () => {
 });
 
 describe("safeWrite and the chip ID", () => {
-  const withId = { ...lc64, chipId: 0xa1b2 };
+  const withId = { ...lc64, chipId: 0xa1b2, flags: 0x20 };
   const run = async (socketId: number, extra: { ignoreChipId?: boolean } = {}) => {
     const sim = new SimulatorTransport({
       contents: new Uint8Array(8192).fill(0xff),

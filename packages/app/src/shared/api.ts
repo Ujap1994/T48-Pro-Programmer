@@ -40,7 +40,7 @@ export interface DeviceState {
 }
 
 export type JobSpec =
-  | { kind: "read"; chipId: string }
+  | { kind: "read"; chipId: string; ignoreChipId?: boolean }
   | { kind: "write"; chipId: string; data: Uint8Array; force?: boolean }
   | { kind: "verify"; chipId: string; data: Uint8Array };
 

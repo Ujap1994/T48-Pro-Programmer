@@ -59,10 +59,10 @@ export const en = {
   "support.listed": "Listed only",
   "support.hint.hardware-verified": "Tested on a real T48 with a real chip.",
   "support.hint.trace-verified":
-    "Matches recorded traffic of a reference tool. Not tested on a real chip yet.",
+    "Can be read: the read requests match those of a reference tool. Writing is not available, and it has not been tested on a real chip yet.",
   "support.hint.experimental":
     "Implemented but not tested on this chip. Use a spare chip and keep a backup.",
-  "support.hint.listed": "In the chip list, but this version cannot program it yet.",
+  "support.hint.listed": "In the chip list, but this version can neither read nor program it yet.",
 
   "insertion.title": "How to insert the chip",
   "insertion.pin1": "Pin 1",
@@ -79,6 +79,8 @@ export const en = {
   "actions.openFile": "Open file…",
   "actions.saveFile": "Save as…",
   "actions.cancel": "Cancel",
+  "actions.notReadable": "This chip is only listed: this version cannot read it yet.",
+  "actions.readOnly": "This chip can be read but not written in this version.",
   "actions.needChip": "Select a chip first.",
   "actions.needFile": "Open a file first.",
   "actions.needDevice": "Connect the T48 first.",
@@ -104,7 +106,10 @@ export const en = {
   "error.DEVICE_LOST": "Lost contact with the programmer. Check the USB cable and try again.",
   "error.TRANSPORT": "The USB connection failed.",
   "error.INVALID_DATA": "The data does not fit the chip.",
-  "error.UNSUPPORTED_CHIP": "This chip cannot be programmed in this version.",
+  "error.UNSUPPORTED_CHIP": "This version cannot do this with this chip.",
+  "error.CHIP_ID_MISMATCH":
+    "The chip in the socket is not the selected one. Nothing was read or changed.",
+  "job.readIgnoringId": "Read anyway (ignore the chip ID)",
   "error.OVERCURRENT":
     "The programmer reported over-current and powered the chip down. Check the chip and its orientation.",
   "error.PREFLIGHT_FAILED": "A safety check failed.",

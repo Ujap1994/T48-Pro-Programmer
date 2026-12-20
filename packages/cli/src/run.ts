@@ -35,7 +35,8 @@ export interface CliIo {
 }
 
 export interface CliDeps {
-  createTransport(options: { simulator: boolean }): Transport;
+  /** `chip`: the chip of the command, so that a simulated programmer can answer that chip's ID. */
+  createTransport(options: { simulator: boolean; chip?: ChipEntry }): Transport;
   loadChips?(): ChipDatabase;
   signal?: AbortSignal;
   env?: Record<string, string | undefined>;
@@ -47,6 +48,7 @@ const OPTIONS = {
   quiet: { type: "boolean" },
   help: { type: "boolean" },
   force: { type: "boolean" },
+  "ignore-chip-id": { type: "boolean" },
   "dry-run": { type: "boolean" },
   lang: { type: "string" },
   chip: { type: "string" },
@@ -113,6 +115,7 @@ const EXIT_CODES: Readonly<Record<string, number>> = {
   DEVICE_LOST: 3,
   TRANSPORT: 3,
   PREFLIGHT_FAILED: 4,
+  CHIP_ID_MISMATCH: 4,
   VERIFY_FAILED: 5,
   OVERCURRENT: 6,
   ABORTED: 130,
@@ -152,16 +155,20 @@ export async function run(argv: string[], io: CliIo, deps: CliDeps): Promise<num
 
   const events = (): JobEvents => ({
     signal: deps.signal,
+    chipId: values["ignore-chip-id"] ? "ignore" : "check",
     onProgress:
       json || values.quiet || !io.progress
         ? undefined
         : (done, total) => io.progress?.(`${Math.floor((done / total) * 100)}%`),
   });
 
-  const connect = (): Promise<T48Device> =>
-    T48Device.connect(deps.createTransport({ simulator: values.simulator === true }));
-  const withDevice = async <T>(work: (device: T48Device) => Promise<T>): Promise<T> => {
-    const device = await connect();
+  const connect = (chip?: ChipEntry): Promise<T48Device> =>
+    T48Device.connect(deps.createTransport({ simulator: values.simulator === true, chip }));
+  const withDevice = async <T>(
+    work: (device: T48Device) => Promise<T>,
+    chip?: ChipEntry,
+  ): Promise<T> => {
+    const device = await connect(chip);
     try {
       return await work(device);
     } finally {
@@ -175,7 +182,7 @@ export async function run(argv: string[], io: CliIo, deps: CliDeps): Promise<num
     out: string,
     extra: Record<string, unknown> = {},
   ): Promise<number> => {
-    const data = await withDevice((d) => readChip(d, chip, events()));
+    const data = await withDevice((d) => readChip(d, chip, events()), chip);
     await writeFile(out, data);
     emit(
       { ok: true, command, ...extra, chip: chip.id, bytes: data.length, file: out },
@@ -189,7 +196,7 @@ export async function run(argv: string[], io: CliIo, deps: CliDeps): Promise<num
     expected: Uint8Array,
     extra: Record<string, unknown> = {},
   ): Promise<number> => {
-    const result = await withDevice((d) => verifyChip(d, chip, expected, events()));
+    const result = await withDevice((d) => verifyChip(d, chip, expected, events()), chip);
     if (result.ok) {
       emit({ ok: true, command, ...extra }, t("verify.ok"));
       return 0;
@@ -217,7 +224,14 @@ export async function run(argv: string[], io: CliIo, deps: CliDeps): Promise<num
     const fit = checkWriteSize(chip, data.length);
     if (!fit.ok) throw new InvalidDataError(fit.reason);
     if (values["dry-run"]) {
-      const report = await withDevice((d) => preflight(d, chip));
+      const report = await withDevice(
+        (d) =>
+          preflight(d, chip, {
+            operation: "write",
+            chipId: values["ignore-chip-id"] ? "ignore" : "check",
+          }),
+        chip,
+      );
       emit(
         {
           ok: report.ok,
@@ -235,12 +249,15 @@ export async function run(argv: string[], io: CliIo, deps: CliDeps): Promise<num
       );
       return report.ok ? 0 : 4;
     }
-    const result = await withDevice((d) =>
-      safeWrite(d, chip, data, {
-        ...events(),
-        backupDir: values["backup-dir"] ?? "t48-backups",
-        force,
-      }),
+    const result = await withDevice(
+      (d) =>
+        safeWrite(d, chip, data, {
+          ...events(),
+          backupDir: values["backup-dir"] ?? "t48-backups",
+          force,
+          ignoreChipId: values["ignore-chip-id"] === true,
+        }),
+      chip,
     );
     emit(
       {
@@ -398,10 +415,10 @@ export async function run(argv: string[], io: CliIo, deps: CliDeps): Promise<num
         return report.ok ? 0 : 5;
       }
       case "job": {
-        // A profile can never switch safety checks off, so --force is refused here.
-        if (values.force) {
+        // A profile can never switch safety checks off, so --force and --ignore-chip-id are refused here.
+        if (values.force || values["ignore-chip-id"]) {
           throw new UsageError(
-            "A profile cannot be run with --force: its safety checks cannot be switched off.",
+            `A profile cannot be run with ${values.force ? "--force" : "--ignore-chip-id"}: its safety checks cannot be switched off.`,
           );
         }
         const file = rest[0];

@@ -65,6 +65,19 @@ export const READ_VERIFIED_PROTOCOLS: ReadonlySet<number> = new Set([
   0x13, 0x14, 0x27, 0x28, 0x29, 0x30,
 ]);
 
+/** Larger memories stay listed: a whole-chip image is held in memory (and sent to the window) in one piece. */
+export const MAX_READ_BYTES = 64 * 1024 * 1024;
+
+/**
+ * Entries the reference tool refuses to load ("An error occurred while parsing XML database"): there is nothing to
+ * compare their requests with, so they stay listed. Found by tools/chipdb/read-compare.ts.
+ */
+const REFERENCE_CANNOT_LOAD: ReadonlySet<string> = new Set([
+  "ATMEL/AT28C256E",
+  "ATMEL/AT28C256E@SOIC28",
+  "ATMEL/AT28C256E@PLCC32",
+]);
+
 interface Capabilities {
   support: SupportLevel;
   canRead: boolean;
@@ -78,6 +91,7 @@ interface Capabilities {
  * it was earned.
  */
 function capabilitiesFor(row: {
+  base: string;
   type: number;
   protocolId: number;
   dataSize: number;
@@ -86,8 +100,13 @@ function capabilitiesFor(row: {
   codeSize: number;
 }): Capabilities {
   const type = CHIP_TYPES[row.type];
+  const listed: Capabilities = { support: "listed", canRead: false, canWrite: false };
+  if (REFERENCE_CANNOT_LOAD.has(row.base)) return listed;
   if (type === "memory" && row.protocolId === PROTOCOL_I2C_24C) {
-    return { support: "experimental", canRead: true, canWrite: true };
+    // A second memory area (user data) is read by the reference tool as well; this version reads the main one only.
+    return row.dataSize === 0 && row.dataSize2 === 0
+      ? { support: "experimental", canRead: true, canWrite: true }
+      : listed;
   }
   const readable =
     (type === "memory" || type === "sram") &&
@@ -95,10 +114,9 @@ function capabilitiesFor(row: {
     row.dataSize === 0 &&
     row.dataSize2 === 0 &&
     row.readBuffer > 0 &&
-    row.codeSize > 0;
-  return readable
-    ? { support: "trace-verified", canRead: true, canWrite: false }
-    : { support: "listed", canRead: false, canWrite: false };
+    row.codeSize > 0 &&
+    row.codeSize <= MAX_READ_BYTES;
+  return readable ? { support: "trace-verified", canRead: true, canWrite: false } : listed;
 }
 
 export function rowsToFile(rows: readonly RawChipRow[], source: string): ChipsFile {
@@ -159,6 +177,7 @@ export function expandChips(file: ChipsFile): ChipEntry[] {
         ...(HARDWARE_VERIFIED.has(base)
           ? ({ support: "hardware-verified", canRead: true, canWrite: true } as const)
           : capabilitiesFor({
+              base,
               type: num("type"),
               protocolId,
               dataSize: num("dataSize"),

@@ -90,7 +90,7 @@ describe("preflight and the chip ID", () => {
     const recorder = new Recorder(transport);
     return { device: await T48Device.connect(recorder), recorder, transport };
   };
-  const writeable = { ...db.get("MICROCHIP memory/24LC64")!, chipId: 0xa1b2 };
+  const writeable = { ...db.get("MICROCHIP memory/24LC64")!, chipId: 0xa1b2, flags: 0x20 };
 
   it("compares the ID with the chip in the socket and passes when they match", async () => {
     const { device, recorder, transport } = await sim(0xa1b2);

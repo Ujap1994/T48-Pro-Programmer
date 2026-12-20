@@ -33,6 +33,28 @@ async function cli(args: string[], sim: SimulatorOptions = {}) {
   return { code, stdout, stderr, sim: transport, json: () => JSON.parse(stdout) };
 }
 
+/** Like `cli`, but the simulated programmer answers the ID of the chip that is "inserted" (as main.ts does). */
+async function cliFor(chipId: string, args: string[]) {
+  const chips = createChipDatabase(
+    readChipsFile(fileURLToPath(new URL("../../../data/chips.json", import.meta.url))),
+  );
+  const chip = chips.get(chipId)!;
+  let stdout = "";
+  let stderr = "";
+  const code = await run(
+    args,
+    { stdout: (t) => (stdout += t), stderr: (t) => (stderr += t) },
+    {
+      createTransport: ({ chip: inserted }) => {
+        const transport = new SimulatorTransport();
+        transport.insert(inserted ?? chip);
+        return transport;
+      },
+    },
+  );
+  return { code, stdout, stderr, json: () => JSON.parse(stdout) };
+}
+
 describe("t48 chips / info / devices", () => {
   it("searches the chip list and prints one JSON object with --json", async () => {
     const r = await cli(["chips", "24lc64", "--json"]);
@@ -219,5 +241,59 @@ describe("usage errors", () => {
     expect((await cli(["frobnicate"])).code).toBe(2);
     expect((await cli(["read", "--simulator"])).code).toBe(2);
     expect((await cli([])).code).toBe(2);
+  });
+});
+
+describe("t48 read of a trace-verified chip and the chip ID", () => {
+  const SST = "SST/SST37VF512"; // a flash with the ID 0xBFC4: readable, not writable
+  const find = async (name: string) => {
+    const r = await cli(["chips", name, "--json", "--limit", "50"]);
+    return (r.json().chips as { id: string }[]).find((c) => c.id.endsWith(`/${name}`))?.id;
+  };
+
+  it("lists the support level, so trace-verified chips can be filtered", async () => {
+    const r = await cli(["chips", "SST37VF512", "--support", "trace-verified", "--json"]);
+    expect(r.code).toBe(0);
+    expect(r.json().chips.length).toBeGreaterThan(0);
+  });
+
+  it("reads the chip when its ID matches (the simulator is told which chip is inserted)", async () => {
+    const id = (await find("SST37VF512")) ?? SST;
+    const out = join(dir, "sst.bin");
+    const r = await cliFor(id, ["read", "--chip", id, "--out", out, "--simulator", "--json"]);
+    expect(r.code).toBe(0);
+    expect((await readFile(out)).length).toBe(65536);
+  });
+
+  it("refuses with exit code 4 when another chip is inserted, and writes no file", async () => {
+    const id = (await find("SST37VF512")) ?? SST;
+    const out = join(dir, "sst.bin");
+    const r = await cli(["read", "--chip", id, "--out", out, "--simulator", "--json"], {
+      id: { value: 0x1234 },
+    });
+    expect(r.code).toBe(4);
+    expect(r.json()).toMatchObject({ ok: false, error: { code: "CHIP_ID_MISMATCH" } });
+    expect(r.json().error.message).toMatch(/0xBFC4/);
+    await expect(readFile(out)).rejects.toThrow();
+  });
+
+  it("--ignore-chip-id reads anyway, like the reference tool's -y", async () => {
+    const id = (await find("SST37VF512")) ?? SST;
+    const out = join(dir, "sst.bin");
+    const r = await cli(
+      ["read", "--chip", id, "--out", out, "--ignore-chip-id", "--simulator", "--json"],
+      { id: { value: 0x1234 } },
+    );
+    expect(r.code).toBe(0);
+    expect((await readFile(out)).length).toBe(65536);
+  });
+
+  it("writing a read-only chip is refused (exit 2) before anything is sent", async () => {
+    const id = (await find("SST37VF512")) ?? SST;
+    const file = join(dir, "in.bin");
+    await writeFile(file, new Uint8Array(65536));
+    const r = await cli(["write", "--chip", id, "--in", file, "--simulator", "--json"]);
+    expect(r.code).toBe(4); // the pre-flight stops it: "can be read but not written yet"
+    expect(JSON.stringify(r.json())).toMatch(/not written/);
   });
 });

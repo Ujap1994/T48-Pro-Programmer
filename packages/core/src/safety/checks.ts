@@ -1,4 +1,5 @@
 import type { ChipEntry } from "../chips/types";
+import { hasChipId } from "../chips/flags";
 import { checkChipId } from "../t48/chip-id";
 import type { T48Device } from "../t48/device";
 import { T48Error } from "../t48/errors";
@@ -100,7 +101,7 @@ async function chipIdCheck(
   handled: boolean,
   mode: "check" | "ignore" | undefined,
 ): Promise<PreflightCheck> {
-  if (chip.chipId === 0) {
+  if (!hasChipId(chip)) {
     return { id: "chip-id", status: "skipped", message: "This chip has no ID to compare." };
   }
   if (!handled) {

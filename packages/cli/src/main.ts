@@ -13,8 +13,12 @@ const code = await run(
     progress: process.stderr.isTTY ? (text) => process.stderr.write(`\r${text}   `) : undefined,
   },
   {
-    createTransport: ({ simulator }) =>
-      simulator ? new SimulatorTransport() : new UsbTransport(nodeUsbBackend),
+    createTransport: ({ simulator, chip }) => {
+      if (!simulator) return new UsbTransport(nodeUsbBackend);
+      const transport = new SimulatorTransport();
+      if (chip) transport.insert(chip); // the simulated socket holds the chip of the command
+      return transport;
+    },
     signal: abort.signal,
     env: process.env,
   },

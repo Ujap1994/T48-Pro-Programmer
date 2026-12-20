@@ -19,6 +19,8 @@ export interface Message {
   text: string;
   detail?: string;
   preflight?: PreflightReport;
+  /** A second chance the user may take on purpose (e.g. reading although the chip ID does not match). */
+  retry?: { label: string; run: () => void };
 }
 
 export function Actions(props: {
@@ -42,10 +44,18 @@ export function Actions(props: {
   const needDevice = !device?.connected;
   const needFile = !buffer;
   const mismatch = chip && buffer && buffer.data.length !== chip.codeSize;
-  const canRead = !running && !needChip && !needDevice;
-  const canWrite = canRead && !needFile && !mismatch && chip?.support !== "listed";
-  const reason = needChip ? t("actions.needChip") : needDevice ? t("actions.needDevice") : "";
-  const fileReason = reason || (needFile ? t("actions.needFile") : "");
+  const canRead = !running && !needChip && !needDevice && chip?.canRead === true;
+  const canVerify = canRead && !needFile && !mismatch;
+  const canWrite = canVerify && chip?.canWrite === true;
+  const reason = needChip
+    ? t("actions.needChip")
+    : needDevice
+      ? t("actions.needDevice")
+      : chip && !chip.canRead
+        ? t("actions.notReadable")
+        : "";
+  const verifyReason = reason || (needFile ? t("actions.needFile") : "");
+  const fileReason = verifyReason || (chip && !chip.canWrite ? t("actions.readOnly") : "");
   const percent = job ? progressPercent(job.done, job.total) : 0;
 
   return (
@@ -72,7 +82,7 @@ export function Actions(props: {
         <button className="danger" disabled={!canWrite} title={fileReason} onClick={props.onWrite}>
           {t("actions.write")}
         </button>
-        <button disabled={!canWrite} title={fileReason} onClick={props.onVerify}>
+        <button disabled={!canVerify} title={verifyReason} onClick={props.onVerify}>
           {t("actions.verify")}
         </button>
       </div>
@@ -119,6 +129,13 @@ export function Actions(props: {
               </details>
             )}
             {props.message.preflight && <PreflightList report={props.message.preflight} />}
+            {props.message.retry && (
+              <p>
+                <button disabled={running} onClick={props.message.retry.run}>
+                  {props.message.retry.label}
+                </button>
+              </p>
+            )}
           </div>
         )}
       </div>

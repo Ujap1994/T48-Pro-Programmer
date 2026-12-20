@@ -156,6 +156,23 @@ describe("checkProfileForChip", () => {
     ).toEqual({ ok: true });
   });
 
+  it("a read-only chip can be read and verified by a profile, but not written", () => {
+    const readOnly = { ...lc64, support: "trace-verified" as const, canWrite: false };
+    const sized = { ...image, size: 0x2000 };
+    const base = { schema: PROFILE_SCHEMA, name: "r", chipId: readOnly.id } as const;
+    expect(checkProfileForChip({ ...base, action: "read" }, readOnly)).toEqual({ ok: true });
+    expect(checkProfileForChip({ ...base, action: "verify", image: sized }, readOnly)).toEqual({
+      ok: true,
+    });
+    expect(checkProfileForChip({ ...base, action: "write", image: sized }, readOnly)).toMatchObject(
+      {
+        ok: false,
+        code: "UNSUPPORTED_CHIP",
+        reason: expect.stringContaining("not written"),
+      },
+    );
+  });
+
   it("refuses listed chips for every action", () => {
     expect(listed.support).toBe("listed");
     for (const action of ["read", "write", "verify"] as const) {
