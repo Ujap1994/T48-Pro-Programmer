@@ -57,6 +57,41 @@ describe("SettingsStore", () => {
     expect(await new SettingsStore(file).load()).toEqual(DEFAULT_SETTINGS);
   });
 
+  it("stores the register display settings and ignores broken ones", async () => {
+    const store = new SettingsStore(file);
+    await store.load();
+    expect(store.get().registerDisplay).toEqual({
+      radix: 2,
+      groupBits: 4,
+      msbFirst: true,
+      showNames: true,
+      showReserved: true,
+    });
+    await store.update({
+      registerDisplay: {
+        radix: 16,
+        groupBits: 8,
+        msbFirst: false,
+        showNames: false,
+        showReserved: false,
+      },
+    });
+    expect((await new SettingsStore(file).load()).registerDisplay).toEqual({
+      radix: 16,
+      groupBits: 8,
+      msbFirst: false,
+      showNames: false,
+      showReserved: false,
+    });
+    await writeFile(
+      file,
+      JSON.stringify({ registerDisplay: { radix: 7, groupBits: 3, msbFirst: "yes" } }),
+    );
+    expect((await new SettingsStore(file).load()).registerDisplay).toEqual(
+      DEFAULT_SETTINGS.registerDisplay,
+    );
+  });
+
   it("rejects invalid patches instead of storing them", async () => {
     const store = new SettingsStore(file);
     await store.load();

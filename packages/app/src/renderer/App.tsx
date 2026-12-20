@@ -1,12 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Actions, type FileBuffer, type JobView, type Message } from "./components/Actions";
+import {
+  HexEditor,
+  FormatError,
+  decodeImage,
+  encodeImage,
+  type ImageFormat,
+} from "@t48/core/tools";
+import { Actions, type JobView, type Message } from "./components/Actions";
+import { Calculator } from "./components/Calculator";
+import { Editor } from "./components/Editor";
+import { Registers } from "./components/Registers";
+import { Tabs, type TabId } from "./components/Tabs";
 import { ChipDetail } from "./components/ChipDetail";
 import { ChipPicker } from "./components/ChipPicker";
-import { ConfirmWrite, SettingsDialog, UpdateDialog } from "./components/Dialogs";
+import { ConfirmDiscard, ConfirmWrite, SettingsDialog, UpdateDialog } from "./components/Dialogs";
 import { Header } from "./components/Header";
 import { I18nProvider, useT } from "./i18n/context";
 import { hasKey, pickLanguage, type Key } from "./i18n";
 import { formatBytes } from "./lib/format";
+import { saveName } from "./lib/save-name";
 import type {
   AppSettings,
   ChipEntry,
@@ -26,6 +38,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   skippedVersions: [],
   lastUpdateCheck: null,
   backupDir: null,
+  registerDisplay: { radix: 2, groupBits: 4, msbFirst: true, showNames: true, showReserved: true },
 };
 
 export function App() {
@@ -67,7 +80,13 @@ function Main({
   const [facets, setFacets] = useState<{ manufacturers: string[]; packages: string[] }>();
   const [result, setResult] = useState<{ total: number; chips: ChipEntry[] }>();
   const [chip, setChip] = useState<ChipEntry>();
-  const [buffer, setBuffer] = useState<FileBuffer>();
+  const [tab, setTab] = useState<TabId>("chip");
+  const [editor, setEditor] = useState<HexEditor>();
+  const [baseline, setBaseline] = useState<Uint8Array>();
+  const [fileName, setFileName] = useState("");
+  const [rev, setRev] = useState(0);
+  const [editorNote, setEditorNote] = useState<string>();
+  const [pendingDiscard, setPendingDiscard] = useState<(() => void) | undefined>();
   const [job, setJob] = useState<JobView>();
   const [message, setMessage] = useState<Message>();
   const [confirm, setConfirm] = useState<"write" | undefined>();
@@ -139,7 +158,7 @@ function Main({
     }
     const { result: r } = outcome;
     if (r.kind === "read") {
-      setBuffer({ name: `${chip?.name ?? "chip"}.bin`, data: r.data });
+      loadBuffer(`${chip?.name ?? "chip"}.bin`, r.data);
       setMessage({
         tone: "ok",
         text: t("job.done.read", { bytes: formatBytes(r.data.length), chip: chip?.name ?? "" }),
@@ -160,11 +179,60 @@ function Main({
     }
   };
 
-  const openFile = async (): Promise<void> => {
-    const file = await api.files.open();
-    if (file) {
-      setBuffer(file);
-      setMessage(undefined);
+  /** Makes `data` the buffer of the editor (and the data the chip actions use). */
+  const loadBuffer = (name: string, data: Uint8Array): void => {
+    setEditor(new HexEditor(data));
+    setBaseline(Uint8Array.from(data));
+    setFileName(name);
+    setEditorNote(undefined);
+    setRev((n) => n + 1);
+  };
+
+  /** Runs `action` at once, or after the user agreed to discard unsaved edits. */
+  const guard = (action: () => void): void => {
+    if (editor?.dirty) setPendingDiscard(() => action);
+    else action();
+  };
+
+  const pickFile = (): Promise<{ name: string; data: Uint8Array } | null> => api.files.open();
+
+  const openFile = (): void =>
+    guard(() => {
+      void (async () => {
+        const file = await pickFile();
+        if (!file) return;
+        try {
+          const image = decodeImage(file.data);
+          loadBuffer(file.name, image.data);
+          setMessage(undefined);
+          setEditorNote(
+            image.format === "bin"
+              ? undefined
+              : t("editor.imported", {
+                  bytes: formatBytes(image.data.length),
+                  format: image.format === "ihex" ? "Intel HEX" : "S-record",
+                  start: image.start.toString(16).toUpperCase(),
+                }),
+          );
+        } catch (error) {
+          const detail = error instanceof FormatError ? error.message : String(error);
+          setMessage({ tone: "error", text: t("editor.error"), detail });
+        }
+      })();
+    });
+
+  const saveAs = async (format: ImageFormat): Promise<void> => {
+    if (!editor) return;
+    const saved = await api.files.save(
+      saveName(fileName, format),
+      encodeImage(editor.data, format),
+    );
+    if (saved) {
+      editor.markSaved();
+      setBaseline(Uint8Array.from(editor.data));
+      setFileName(saved);
+      setEditorNote(t("editor.saved", { name: saved }));
+      setRev((n) => n + 1);
     }
   };
 
@@ -178,6 +246,10 @@ function Main({
   const changeSettings = async (patch: Partial<AppSettings>): Promise<void> =>
     setSettings(await api.settings.set(patch));
 
+  // The chip actions use the editor's current data, including unsaved edits.
+  const buffer = editor ? { name: fileName, data: editor.data } : undefined;
+  void rev;
+
   return (
     <div className="app">
       <Header
@@ -186,36 +258,78 @@ function Main({
         onRetry={() => void probe()}
         onSettings={() => setSettingsOpen(true)}
       />
-      <main className="layout">
-        <ChipPicker
-          query={query}
-          onQuery={setQuery}
-          filter={filter}
-          onFilter={setFilter}
-          facets={facets}
-          result={result}
-          selectedId={chip?.id}
-          onSelect={setChip}
-        />
-        <div className="stack">
-          <ChipDetail chip={chip} />
-          <Actions
-            chip={chip}
-            device={device}
-            buffer={buffer}
-            job={job}
-            message={message}
-            onRead={() => chip && void run({ kind: "read", chipId: chip.id })}
-            onOpen={() => void openFile()}
-            onSave={() => buffer && void api.files.save(buffer.name, buffer.data)}
-            onWrite={() => setConfirm("write")}
-            onVerify={() =>
-              chip && buffer && void run({ kind: "verify", chipId: chip.id, data: buffer.data })
-            }
-            onCancel={() => void api.job.cancel()}
+      <Tabs active={tab} onChange={setTab} modified={editor?.dirty ?? false} />
+      {tab === "chip" && (
+        <main className="layout">
+          <ChipPicker
+            query={query}
+            onQuery={setQuery}
+            filter={filter}
+            onFilter={setFilter}
+            facets={facets}
+            result={result}
+            selectedId={chip?.id}
+            onSelect={setChip}
           />
-        </div>
-      </main>
+          <div className="stack">
+            <ChipDetail chip={chip} />
+            <Actions
+              chip={chip}
+              device={device}
+              buffer={buffer}
+              job={job}
+              message={message}
+              onRead={() => chip && guard(() => void run({ kind: "read", chipId: chip.id }))}
+              onOpen={openFile}
+              onSave={() => void saveAs("bin")}
+              onWrite={() => setConfirm("write")}
+              onVerify={() =>
+                chip && buffer && void run({ kind: "verify", chipId: chip.id, data: buffer.data })
+              }
+              onCancel={() => void api.job.cancel()}
+            />
+          </div>
+        </main>
+      )}
+      {tab === "editor" && (
+        <main className="page">
+          <Editor
+            editor={editor}
+            baseline={baseline}
+            fileName={fileName}
+            rev={rev}
+            note={editorNote}
+            onChanged={() => setRev((n) => n + 1)}
+            onOpen={openFile}
+            onSave={(format) => void saveAs(format)}
+            pickFile={pickFile}
+          />
+        </main>
+      )}
+      {tab === "calculator" && (
+        <main className="page">
+          <Calculator />
+        </main>
+      )}
+      {tab === "registers" && (
+        <main className="page">
+          <Registers
+            display={settings.registerDisplay}
+            onDisplay={(d) => void changeSettings({ registerDisplay: d })}
+            data={editor?.data}
+          />
+        </main>
+      )}
+      {pendingDiscard && (
+        <ConfirmDiscard
+          onCancel={() => setPendingDiscard(undefined)}
+          onConfirm={() => {
+            const action = pendingDiscard;
+            setPendingDiscard(undefined);
+            action();
+          }}
+        />
+      )}
       {confirm === "write" && chip && buffer && (
         <ConfirmWrite
           chip={chip.name}

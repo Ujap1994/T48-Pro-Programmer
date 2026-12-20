@@ -28,6 +28,27 @@ export function ConfirmWrite({
   );
 }
 
+export function ConfirmDiscard({
+  onConfirm,
+  onCancel,
+}: {
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  return (
+    <Modal title={t("editor.discard.title")} onClose={onCancel}>
+      <p>{t("editor.discard.body")}</p>
+      <div className="modal-actions">
+        <button onClick={onCancel}>{t("confirm.cancel")}</button>
+        <button className="primary danger" onClick={onConfirm}>
+          {t("editor.discard.confirm")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 export function UpdateDialog({
   update,
   current,

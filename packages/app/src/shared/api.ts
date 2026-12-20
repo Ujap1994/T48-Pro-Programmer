@@ -45,6 +45,14 @@ export type JobEvent =
 
 export type JobOutcome = { ok: true; result: JobResult } | { ok: false; failure: JobFailure };
 
+export interface RegisterDisplay {
+  radix: 2 | 10 | 16;
+  groupBits: 4 | 8;
+  msbFirst: boolean;
+  showNames: boolean;
+  showReserved: boolean;
+}
+
 export interface AppSettings {
   language: "auto" | "en" | "de";
   updateCheck: boolean;
@@ -52,6 +60,8 @@ export interface AppSettings {
   lastUpdateCheck: number | null;
   /** Folder for automatic backups; `null` = the app's default folder. */
   backupDir: string | null;
+  /** How the Registers tab shows values and fields. */
+  registerDisplay: RegisterDisplay;
 }
 
 /** What the renderer can call (exposed as `window.t48` by the preload script). */

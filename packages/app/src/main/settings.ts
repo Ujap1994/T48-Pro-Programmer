@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import type { AppSettings } from "../shared/api";
+import { DEFAULT_DISPLAY } from "@t48/core/tools";
+import type { AppSettings, RegisterDisplay } from "../shared/api";
 
 export const DEFAULT_SETTINGS: AppSettings = {
   language: "auto",
@@ -8,7 +9,29 @@ export const DEFAULT_SETTINGS: AppSettings = {
   skippedVersions: [],
   lastUpdateCheck: null,
   backupDir: null,
+  registerDisplay: { ...DEFAULT_DISPLAY },
 };
+
+function sanitizeDisplay(raw: unknown, base: RegisterDisplay): RegisterDisplay {
+  const r = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  const radix = r.radix === 2 || r.radix === 10 || r.radix === 16 ? r.radix : undefined;
+  const group = r.groupBits === 4 || r.groupBits === 8 ? r.groupBits : undefined;
+  const flag = (v: unknown): boolean | undefined => (typeof v === "boolean" ? v : undefined);
+  if (
+    radix === undefined ||
+    group === undefined ||
+    [r.msbFirst, r.showNames, r.showReserved].some((v) => flag(v) === undefined)
+  ) {
+    return { ...base };
+  }
+  return {
+    radix,
+    groupBits: group,
+    msbFirst: r.msbFirst as boolean,
+    showNames: r.showNames as boolean,
+    showReserved: r.showReserved as boolean,
+  };
+}
 
 /** Keeps only valid values; anything else falls back to the default. */
 function sanitize(raw: unknown, base: AppSettings): AppSettings {
@@ -26,6 +49,7 @@ function sanitize(raw: unknown, base: AppSettings): AppSettings {
     lastUpdateCheck:
       typeof r.lastUpdateCheck === "number" ? r.lastUpdateCheck : base.lastUpdateCheck,
     backupDir: typeof r.backupDir === "string" ? r.backupDir : base.backupDir,
+    registerDisplay: sanitizeDisplay(r.registerDisplay, base.registerDisplay),
   };
 }
 
