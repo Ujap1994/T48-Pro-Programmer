@@ -85,7 +85,15 @@ jobs:
           tar -xzf node-usb-usb-darwin-x64-"$v".tgz --strip-components=1 -C "$dest"
           ls "$dest"
       - name: Download the Electron binary (npm does not run its install script)
-        run: node node_modules/electron/install.js
+        shell: bash
+        run: |
+          # The download from GitHub occasionally fails with "fetch failed"; a retry fixes that.
+          for attempt in 1 2 3; do
+            node node_modules/electron/install.js && exit 0
+            echo "Download failed (attempt $attempt of 3), retrying in 20 s"
+            sleep 20
+          done
+          exit 1
       - run: npm run build -w @t48/app
       - name: Package
         working-directory: packages/app
