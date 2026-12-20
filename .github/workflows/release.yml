@@ -3,7 +3,6 @@ name: Release
 on:
   push:
     tags: ["v*"]
-    branches: [fix-linux-packages] # TEMPORARY: dry runs of this branch, removed before merging
   # A dry run: builds, packages and checks everything, but publishes nothing.
   workflow_dispatch:
 

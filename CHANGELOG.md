@@ -5,6 +5,28 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-20
+
+Packaging only; the app itself is unchanged.
+
+### Added
+
+- **Linux:** `.rpm` and pacman (Arch) packages for x64 and arm64.
+- **macOS:** a **universal** app (`.dmg` and `.zip`) for Apple silicon and Intel in one download.
+- The `.rpm` and pacman packages install the udev rule for the programmer, like the `.deb`.
+
+### Fixed
+
+- The `.rpm` and pacman packages were missing from every earlier release. The cause: the build used the product
+  name with spaces as the package name, which `rpmbuild` rejects (`Tag takes single token only`). The step was
+  best-effort, so the failure was silent. The package name is now `t48-pro-programmer`.
+
+### Changed
+
+- Every build now checks that all of its packages exist and that the Linux packages have the right name and
+  contain the udev rule; a missing or broken package fails the build instead of being skipped.
+- The release workflow can be started by hand as a dry run (builds and checks everything, publishes nothing).
+
 ## [0.3.0] - 2026-12-20
 
 ### Added

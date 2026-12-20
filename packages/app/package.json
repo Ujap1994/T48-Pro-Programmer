@@ -1,6 +1,6 @@
 {
   "name": "@t48/app",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Unofficial open-source programmer software for the XGecu T48",
   "license": "GPL-3.0-or-later",

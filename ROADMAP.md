@@ -97,9 +97,9 @@ Built for every release by GitHub Actions. Each package is started once on its o
 
 | Platform | Available now | Not available yet |
 |----------|---------------|-------------------|
-| macOS | arm64 and x64: `.dmg` + `.zip` | universal build |
+| macOS | arm64, x64 and universal: `.dmg` + `.zip` | |
 | Windows | x64 and arm64: installer + portable | |
-| Linux | x64 and arm64: AppImage, `.deb`, `.tar.gz` | `.rpm` and pacman (packaging fails, being investigated), Snap, Flatpak |
+| Linux | x64 and arm64: AppImage, `.deb`, `.rpm`, pacman, `.tar.gz` | Snap, Flatpak |
 
 Windows and Linux (Mint) are verified live on real hardware with the maintainer once the macOS
 version runs cleanly; until then those builds are *untested*. Notes:
@@ -107,6 +107,8 @@ version runs cleanly; until then those builds are *untested*. Notes:
 - Current Electron does not support Windows 7/8.
 - macOS builds carry an ad-hoc signature only (no Apple developer certificate), so macOS asks for
   confirmation on first start. The README explains how.
-- The Linux `.deb` installs the udev rule for the programmer; for the other Linux formats install
-  [`packaging/linux/60-t48-programmer.rules`](packaging/linux/60-t48-programmer.rules) by hand.
+- The Linux `.deb`, `.rpm` and pacman packages install the udev rule for the programmer; for the AppImage
+  and the `.tar.gz` install [`packaging/linux/60-t48-programmer.rules`](packaging/linux/60-t48-programmer.rules) by hand.
+- Every build checks its packages before they are published: all formats must exist, and the Linux packages
+  must have the right name and contain the udev rule.
 - Windows may need a WinUSB driver.

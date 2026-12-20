@@ -93,16 +93,19 @@ developer certificate yet, so macOS shows a warning on first start. Right-click 
 xattr -dr com.apple.quarantine "/Applications/T48 Pro Programmer.app"
 ```
 
-**Windows and Linux.** Packages are built for every release (Windows installer and portable, Linux
-AppImage, `.deb` and `.tar.gz`; x64 and arm64) and each one is started once on its own platform
-before it is published. They have **not been tested on real hardware yet**: the maintainer tests
-them live after the macOS version is stable. `.rpm`, pacman, Snap, Flatpak and a universal macOS
-build are not available yet, see the [Roadmap](ROADMAP.md#release-packages).
+**Windows and Linux.** Packages are built for every release (Windows installer and portable; Linux
+AppImage, `.deb`, `.rpm`, pacman and `.tar.gz`; x64 and arm64) and each one is started once on its own
+platform before it is published. They have **not been tested on real hardware yet**: the maintainer
+tests them live after the macOS version is stable. Snap and Flatpak are not available yet, see the
+[Roadmap](ROADMAP.md#release-packages).
+
+**macOS builds** exist for Apple silicon (arm64), Intel (x64) and as one **universal** app for both
+(`.dmg` and `.zip`).
 
 - Windows may need a WinUSB driver for the programmer (the driver installed by the vendor software
   should work; otherwise install one with [Zadig](https://zadig.akeo.ie/)).
-- Linux needs a udev rule so that your user may access the programmer. The `.deb` installs it; for
-  other formats install [`packaging/linux/60-t48-programmer.rules`](packaging/linux/60-t48-programmer.rules).
+- Linux needs a udev rule so that your user may access the programmer. The `.deb`, `.rpm` and pacman
+  packages install it; for the AppImage and the `.tar.gz` install [`packaging/linux/60-t48-programmer.rules`](packaging/linux/60-t48-programmer.rules).
 
 ## Quick start
 
