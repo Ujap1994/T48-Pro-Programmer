@@ -10,6 +10,7 @@ import {
 } from "../src/renderer/lib/format";
 import { buildInsertionSvg, insertionKind } from "../src/renderer/lib/insertion";
 import { MAX_FAVORITES, filterChips, toggleFavorite } from "../src/renderer/lib/chip-lists";
+import { formatAddress, shortHash, summariseDiff } from "../src/renderer/lib/history-view";
 
 const placeholders = (text: string): string[] =>
   [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();
@@ -213,5 +214,44 @@ describe("chip lists (favourites and recents)", () => {
       "24LC64",
       "W25Q64",
     ]);
+  });
+});
+
+describe("history view helpers", () => {
+  it("summariseDiff: identical buffers", () => {
+    expect(summariseDiff(Uint8Array.from([1, 2, 3]), Uint8Array.from([1, 2, 3]))).toEqual({
+      identical: true,
+      differingBytes: 0,
+      ranges: 0,
+      first: undefined,
+      lengthDiff: 0,
+    });
+  });
+
+  it("summariseDiff: counts differing bytes and ranges and names the first address", () => {
+    const a = Uint8Array.from([0, 0, 5, 5, 0, 9]);
+    const b = Uint8Array.from([0, 0, 0, 0, 0, 0]);
+    expect(summariseDiff(a, b)).toEqual({
+      identical: false,
+      differingBytes: 3,
+      ranges: 2,
+      first: 2,
+      lengthDiff: 0,
+    });
+  });
+
+  it("summariseDiff: a longer buffer differs from where the shorter one ends", () => {
+    expect(summariseDiff(Uint8Array.from([1, 2, 3, 4]), Uint8Array.from([1, 2]))).toMatchObject({
+      identical: false,
+      first: 2,
+      differingBytes: 2,
+      lengthDiff: 2,
+    });
+  });
+
+  it("shortHash and formatAddress", () => {
+    expect(shortHash("a1b2c3d4e5f6".padEnd(64, "0"))).toBe("a1b2c3d4");
+    expect(shortHash(null)).toBe("—");
+    expect(formatAddress(31)).toBe("0x0000001F");
   });
 });

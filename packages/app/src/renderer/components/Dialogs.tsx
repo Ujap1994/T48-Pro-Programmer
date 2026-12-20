@@ -84,6 +84,32 @@ export function UpdateDialog({
   );
 }
 
+export function ConfirmDeleteDump({
+  name,
+  backup,
+  onConfirm,
+  onCancel,
+}: {
+  name: string;
+  backup: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  return (
+    <Modal title={t("history.delete.title")} onClose={onCancel}>
+      <p>{t("history.delete.body", { name })}</p>
+      {backup && <p className="warning">{t("history.delete.backup")}</p>}
+      <div className="modal-actions">
+        <button onClick={onCancel}>{t("confirm.cancel")}</button>
+        <button className="primary danger" onClick={onConfirm}>
+          {t("history.delete.confirm")}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 export function SettingsDialog({
   settings,
   version,

@@ -9,6 +9,7 @@ import {
 import { Actions, type JobView, type Message } from "./components/Actions";
 import { Calculator } from "./components/Calculator";
 import { Editor } from "./components/Editor";
+import { History } from "./components/History";
 import { Registers } from "./components/Registers";
 import { Tabs, type TabId } from "./components/Tabs";
 import { ChipDetail } from "./components/ChipDetail";
@@ -23,6 +24,7 @@ import { saveName } from "./lib/save-name";
 import type {
   AppSettings,
   ChipEntry,
+  DumpRecord,
   ChipFilter,
   DeviceState,
   JobOutcome,
@@ -177,9 +179,15 @@ function Main({
     const { result: r } = outcome;
     if (r.kind === "read") {
       loadBuffer(`${chip?.name ?? "chip"}.bin`, r.data);
+      const kept = r.saved
+        ? ` ${t(r.saved.duplicate ? "job.done.read.duplicate" : "job.done.read.saved")}`
+        : r.saveError
+          ? ` ${t("job.done.read.saveError", { error: r.saveError })}`
+          : "";
       setMessage({
-        tone: "ok",
-        text: t("job.done.read", { bytes: formatBytes(r.data.length), chip: chip?.name ?? "" }),
+        tone: r.saveError ? "info" : "ok",
+        text:
+          t("job.done.read", { bytes: formatBytes(r.data.length), chip: chip?.name ?? "" }) + kept,
       });
     } else if (r.kind === "write") {
       setMessage({
@@ -211,6 +219,41 @@ function Main({
     if (editor?.dirty) setPendingDiscard(() => action);
     else action();
   };
+
+  const openDump = (record: DumpRecord, data: Uint8Array): void =>
+    guard(() => {
+      loadBuffer(record.fileName, data);
+      setMessage(undefined);
+      setTab("editor");
+    });
+
+  /** Restore: the dump becomes the buffer and the normal write confirmation opens. */
+  const restoreDump = (record: DumpRecord, data: Uint8Array): void =>
+    guard(() => {
+      void (async () => {
+        const [target] = record.chipId ? await api.chips.byIds([record.chipId]) : [];
+        setTab("chip");
+        if (!target) {
+          setMessage({ tone: "error", text: t("history.restore.noChip") });
+          return;
+        }
+        setChip(target);
+        loadBuffer(record.fileName, data);
+        if (target.support === "listed") {
+          setMessage({ tone: "error", text: t("error.UNSUPPORTED_CHIP") });
+        } else if (data.length !== target.codeSize) {
+          setMessage({
+            tone: "error",
+            text: t("file.sizeMismatch", { bytes: data.length, expected: target.codeSize }),
+          });
+        } else if (!device?.connected) {
+          setMessage({ tone: "info", text: t("actions.needDevice") });
+        } else {
+          setMessage(undefined);
+          setConfirm("write");
+        }
+      })();
+    });
 
   const pickFile = (): Promise<{ name: string; data: Uint8Array } | null> => api.files.open();
 
@@ -330,6 +373,16 @@ function Main({
               onCancel={() => void api.job.cancel()}
             />
           </div>
+        </main>
+      )}
+      {tab === "history" && (
+        <main className="page">
+          <History
+            editorData={editor?.data}
+            folder={settings.backupDir ?? info?.backupDir ?? ""}
+            onOpen={openDump}
+            onRestore={restoreDump}
+          />
         </main>
       )}
       {tab === "editor" && (
