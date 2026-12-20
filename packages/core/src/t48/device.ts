@@ -131,9 +131,9 @@ export class T48Device {
   }
 
   /** The level of every pin, and the programmer's over-current flag. Passive; well under a millisecond. */
-  async readPins(): Promise<PinSample> {
+  async readPins(request: Uint8Array = buildReadPinsRequest()): Promise<PinSample> {
     return this.io(async () => {
-      await this.transport.write(Ep.COMMAND_OUT, buildReadPinsRequest());
+      await this.transport.write(Ep.COMMAND_OUT, request);
       return parseReadPinsReply(await this.transport.read(Ep.REPLY_IN, 64));
     });
   }

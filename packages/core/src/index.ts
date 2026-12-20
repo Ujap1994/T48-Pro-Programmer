@@ -30,6 +30,22 @@ export type { ChipEntry, ChipFilter, ChipType, SupportLevel } from "./chips/type
 
 export { T48Device } from "./t48/device";
 export {
+  assessUsbVoltage,
+  classifyPin,
+  scanPins,
+  type PinClass,
+  type UsbLevel,
+} from "./diagnostics/analysis";
+export {
+  SelfTestOvercurrentError,
+  SelfTestRefusedError,
+  runSelfTest,
+  type SelfTestCheck,
+  type SelfTestGroup,
+  type SelfTestOptions,
+  type SelfTestReport,
+} from "./diagnostics/selftest";
+export {
   ALL_PINS,
   DiagCmd,
   GND_PINS,

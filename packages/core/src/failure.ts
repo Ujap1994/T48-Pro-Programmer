@@ -1,3 +1,4 @@
+import { SelfTestRefusedError } from "./diagnostics/selftest";
 import { PreflightFailedError } from "./safety/checks";
 import {
   DeviceLostError,
@@ -31,7 +32,12 @@ export function describeFailure(error: unknown): Failure {
   if (error instanceof TransportError) return { code: "TRANSPORT", message };
   if (error instanceof InvalidDataError) return { code: "INVALID_DATA", message };
   if (error instanceof UnsupportedChipError) return { code: "UNSUPPORTED_CHIP", message };
-  if (error instanceof OvercurrentError) return { code: "OVERCURRENT", message };
+  if (error instanceof OvercurrentError) {
+    // A self-test that stopped on over-current also carries what it had checked so far.
+    const report = (error as { report?: unknown }).report;
+    return { code: "OVERCURRENT", message, ...(report ? { extra: { report } } : {}) };
+  }
+  if (error instanceof SelfTestRefusedError) return { code: "SELFTEST_REFUSED", message };
   if (error instanceof JobAbortedError) return { code: "ABORTED", message };
   if (error instanceof PreflightFailedError) {
     return { code: "PREFLIGHT_FAILED", message, extra: { preflight: error.report } };
