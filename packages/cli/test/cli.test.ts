@@ -139,7 +139,9 @@ describe("t48 write / verify", () => {
     expect(r.code).toBe(0);
     expect(r.json()).toMatchObject({ ok: true, verified: true });
     expect(r.json().backup).toMatch(/^24LC64_\d{8}-\d{6}\.bin$/);
-    expect(await readdir(backups)).toHaveLength(1);
+    // The backup comes with a small metadata file (t48-dump/1) for the history.
+    const files = (await readdir(backups)).sort();
+    expect(files).toEqual([r.json().backup, r.json().backup.replace(/\.bin$/, ".json")]);
     expect(Buffer.from(r.sim.contents()).equals(Buffer.from(marker))).toBe(true);
   });
 

@@ -71,7 +71,7 @@ test("writes a file after confirmation: backup first, verified, and honest about
   await expect(win.getByText(/Written and verified/)).toBeVisible();
   const skipped = win.locator(".check.skipped");
   expect(await skipped.count()).toBeGreaterThanOrEqual(2);
-  const saved = await readdir(backups);
+  const saved = (await readdir(backups)).filter((name) => name.endsWith(".bin"));
   expect(saved).toHaveLength(1);
   expect(saved[0]).toMatch(/^24LC64_\d{8}-\d{6}\.bin$/);
   expect((await readFile(join(backups, saved[0]!))).length).toBe(8192);
