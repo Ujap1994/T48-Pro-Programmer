@@ -1,9 +1,10 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  DumpHistory,
   DeviceBusyError,
   DeviceNotFoundError,
   SimulatorTransport,
@@ -191,5 +192,98 @@ describe("DeviceService.runJob", () => {
       await s.runJob({ kind: "write", chipId: LC64, data: new Uint8Array(100) }, () => {}),
     ).toMatchObject({ ok: false, failure: { code: "INVALID_DATA" } });
     expect(sim.contents().every((b) => b === 0xff)).toBe(true);
+  });
+});
+
+describe("DeviceService: dump history", () => {
+  /** A service whose clock moves one second per job and whose history settings can be chosen. */
+  function historyService(options: { keepReads?: number; contents?: Uint8Array; folder?: string }) {
+    const sim = new SimulatorTransport({ contents: options.contents });
+    let tick = 0;
+    return {
+      sim,
+      service: new DeviceService({
+        createTransport: () => sim,
+        chips: db,
+        backupDir: () => options.folder ?? dir,
+        keepReads: () => options.keepReads ?? 50,
+        now: () => new Date(2026, 11, 19, 14, 5, 9 + tick++),
+      }),
+    };
+  }
+  const read = (s: DeviceService) => s.runJob({ kind: "read", chipId: LC64 }, () => {});
+  const write = (s: DeviceService, data: Uint8Array) =>
+    s.runJob({ kind: "write", chipId: LC64, data }, () => {});
+  const withByte = (value: number): Uint8Array =>
+    Uint8Array.from(marker, (b, i) => (i === 0 ? value : b));
+
+  it("stores a read in the history and reports it as saved", async () => {
+    const { service: s } = historyService({ contents: marker });
+    const outcome = await read(s);
+    expect(outcome.ok && outcome.result.kind === "read" && outcome.result.saved).toMatchObject({
+      duplicate: false,
+    });
+    const [record] = await new DumpHistory(dir).list();
+    expect(record).toMatchObject({ kind: "read", chipId: LC64, size: 8192 });
+    expect([...(await new DumpHistory(dir).read(record!.id))]).toEqual([...marker]);
+  });
+
+  it("stores one dump when the same chip is read twice, unchanged", async () => {
+    const { service: s } = historyService({ contents: marker });
+    await read(s);
+    const again = await read(s);
+    expect(again.ok && again.result.kind === "read" && again.result.saved?.duplicate).toBe(true);
+    expect(await new DumpHistory(dir).list()).toHaveLength(1);
+  });
+
+  it("keepReads 0 stores nothing and prunes nothing", async () => {
+    const existing = await new DumpHistory(dir).add({
+      chip: db.get(LC64)!,
+      kind: "read",
+      data: withByte(1),
+      now: new Date(2026, 11, 1),
+    });
+    const { service: s } = historyService({ contents: marker, keepReads: 0 });
+    const outcome = await read(s);
+    expect(outcome.ok && outcome.result.kind === "read" && outcome.result.saved).toBeUndefined();
+    expect((await new DumpHistory(dir).list()).map((r) => r.id)).toEqual([existing.record.id]);
+  });
+
+  it("does not fail a read when the history cannot be written, and says so", async () => {
+    const blocker = join(dir, "not-a-folder");
+    await writeFile(blocker, "x");
+    const { service: s } = historyService({ contents: marker, folder: join(blocker, "history") });
+    const outcome = await read(s);
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok && outcome.result.kind === "read") {
+      expect(outcome.result.data.length).toBe(8192);
+      expect(outcome.result.saved).toBeUndefined();
+      expect(outcome.result.saveError).toEqual(expect.any(String));
+    }
+  });
+
+  it("keeps the newest reads (keepReads 2) and never touches the backups", async () => {
+    const { service: s } = historyService({ keepReads: 2 });
+    await read(s); // blank
+    await write(s, withByte(1)); // backup of blank
+    await read(s);
+    await write(s, withByte(2)); // backup of the first image
+    await read(s);
+    const list = await new DumpHistory(dir).list();
+    expect(list.filter((r) => r.kind === "backup")).toHaveLength(2);
+    const reads = list.filter((r) => r.kind === "read");
+    expect(reads).toHaveLength(2);
+    const newest = await new DumpHistory(dir).read(reads[0]!.id);
+    expect(newest[0]).toBe(2);
+    const older = await new DumpHistory(dir).read(reads[1]!.id);
+    expect(older[0]).toBe(1);
+  });
+
+  it("leaves the backup of a write in the history, with the chip id", async () => {
+    const { service: s } = historyService({});
+    const outcome = await write(s, marker);
+    const name = outcome.ok && outcome.result.kind === "write" ? outcome.result.backupFileName : "";
+    const [record] = await new DumpHistory(dir).list();
+    expect(record).toMatchObject({ kind: "backup", chipId: LC64, fileName: name });
   });
 });

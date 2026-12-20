@@ -1,3 +1,4 @@
+import { isDumpId } from "@t48/core";
 import type { JobSpec } from "../shared/api";
 
 const MAX_CHIP_ID = 200;
@@ -45,4 +46,21 @@ export function sanitizeChipIds(raw: unknown): string[] {
       (id): id is string => typeof id === "string" && id.length > 0 && id.length <= MAX_CHIP_ID,
     )
     .slice(0, MAX_IDS);
+}
+
+const MAX_NOTE = 500;
+
+/** A history id is a plain file name (see `isDumpId`); anything else never reaches the disk. */
+export function validateDumpId(
+  raw: unknown,
+): { ok: true; id: string } | { ok: false; message: string } {
+  return isDumpId(raw) ? { ok: true, id: raw } : { ok: false, message: "Invalid dump id." };
+}
+
+export function validateNote(
+  raw: unknown,
+): { ok: true; note: string } | { ok: false; message: string } {
+  if (typeof raw !== "string" || raw.length > MAX_NOTE)
+    return { ok: false, message: `The note must be text of at most ${MAX_NOTE} characters.` };
+  return { ok: true, note: raw };
 }

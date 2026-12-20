@@ -1,4 +1,5 @@
 import {
+  DumpHistory,
   T48Device,
   checkWriteSize,
   describeFailure,
@@ -6,6 +7,7 @@ import {
   safeWrite,
   verifyChip,
   type ChipDatabase,
+  type ChipEntry,
   type JobEvents,
   type Transport,
 } from "@t48/core";
@@ -19,10 +21,18 @@ export class JobBusyError extends Error {
   }
 }
 
+/** Un-noted reads the history keeps unless the settings say otherwise. */
+export const DEFAULT_KEEP_READS = 50;
+/** Together, the kept reads never take more room than this. */
+const MAX_READ_BYTES = 1024 ** 3;
+
 export interface DeviceServiceDeps {
   createTransport(): Transport;
   chips: ChipDatabase;
+  /** The history lives in the backup folder: backups and reads are the same list. */
   backupDir(): string;
+  /** How many reads the history keeps (0 = reads are not saved). */
+  keepReads?(): number;
   now?(): Date;
 }
 
@@ -89,40 +99,15 @@ export class DeviceService {
         onPhase: (phase) => emit({ type: "phase", phase }),
         onProgress: (done, total) => emit({ type: "progress", done, total }),
       };
-      const device = await T48Device.connect(this.deps.createTransport());
-      try {
-        switch (spec.kind) {
-          case "read":
-            return {
-              ok: true,
-              result: { kind: "read", data: await readChip(device, chip, events) },
-            };
-          case "verify": {
-            const result = await verifyChip(device, chip, spec.data, events);
-            return { ok: true, result: { kind: "verify", ...result } };
-          }
-          case "write": {
-            const written = await safeWrite(device, chip, spec.data, {
-              ...events,
-              backupDir: this.deps.backupDir(),
-              force: spec.force === true,
-              now: this.deps.now?.(),
-            });
-            return {
-              ok: true,
-              result: {
-                kind: "write",
-                backupFileName: written.backup.fileName,
-                backupPath: written.backup.path,
-                verified: true,
-                preflight: written.report,
-              },
-            };
-          }
-        }
-      } finally {
-        await device.close().catch(() => undefined);
+      const outcome = await this.withDevice(spec, chip, events);
+      // The programmer is released by now; keeping the dump (disk work) never holds it up.
+      if (outcome.ok && outcome.result.kind === "read") {
+        return {
+          ok: true,
+          result: { ...outcome.result, ...(await this.keepRead(chip, outcome.result.data)) },
+        };
       }
+      return outcome;
     } catch (error) {
       const failure = describeFailure(error);
       if (failure.code.startsWith("DEVICE_") || failure.code === "TRANSPORT") {
@@ -134,6 +119,62 @@ export class DeviceService {
       return { ok: false, failure };
     } finally {
       this.controller = undefined;
+    }
+  }
+
+  private async withDevice(spec: JobSpec, chip: ChipEntry, events: JobEvents): Promise<JobOutcome> {
+    const device = await T48Device.connect(this.deps.createTransport());
+    try {
+      switch (spec.kind) {
+        case "read":
+          return { ok: true, result: { kind: "read", data: await readChip(device, chip, events) } };
+        case "verify": {
+          const result = await verifyChip(device, chip, spec.data, events);
+          return { ok: true, result: { kind: "verify", ...result } };
+        }
+        case "write": {
+          const written = await safeWrite(device, chip, spec.data, {
+            ...events,
+            backupDir: this.deps.backupDir(),
+            force: spec.force === true,
+            now: this.deps.now?.(),
+          });
+          return {
+            ok: true,
+            result: {
+              kind: "write",
+              backupFileName: written.backup.fileName,
+              backupPath: written.backup.path,
+              verified: true,
+              preflight: written.report,
+            },
+          };
+        }
+      }
+    } finally {
+      await device.close().catch(() => undefined);
+    }
+  }
+
+  /** Saves a read in the history. A failure is reported, never thrown: the data is still shown. */
+  private async keepRead(
+    chip: ChipEntry,
+    data: Uint8Array,
+  ): Promise<{ saved?: { id: string; duplicate: boolean }; saveError?: string }> {
+    const keep = this.deps.keepReads?.() ?? DEFAULT_KEEP_READS;
+    if (keep <= 0) return {};
+    const history = new DumpHistory(this.deps.backupDir());
+    try {
+      const { record, duplicate } = await history.add({
+        chip,
+        kind: "read",
+        data,
+        now: this.deps.now?.(),
+      });
+      await history.prune({ keepReads: keep, maxReadBytes: MAX_READ_BYTES }).catch(() => []);
+      return { saved: { id: record.id, duplicate } };
+    } catch (error) {
+      return { saveError: error instanceof Error ? error.message : String(error) };
     }
   }
 }

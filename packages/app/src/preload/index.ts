@@ -20,6 +20,13 @@ const api: T48Api = {
     cancel: () => ipcRenderer.invoke(CH.jobCancel),
     onEvent: (callback) => subscribe<JobEvent>(CH.jobEvent, callback),
   },
+  history: {
+    list: () => ipcRenderer.invoke(CH.historyList),
+    read: (id) => ipcRenderer.invoke(CH.historyRead, id),
+    setNote: (id, note) => ipcRenderer.invoke(CH.historyNote, id, note),
+    remove: (id) => ipcRenderer.invoke(CH.historyRemove, id),
+    reveal: (id) => ipcRenderer.invoke(CH.historyReveal, id),
+  },
   files: {
     open: () => ipcRenderer.invoke(CH.filesOpen),
     save: (suggestedName, data) => ipcRenderer.invoke(CH.filesSave, suggestedName, data),

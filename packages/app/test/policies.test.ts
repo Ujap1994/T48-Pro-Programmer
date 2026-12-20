@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { closeDecision } from "../src/main/close-policy";
-import { validateJobSpec, isDownloadUrl, sanitizeChipIds } from "../src/main/ipc-validate";
+import {
+  validateJobSpec,
+  isDownloadUrl,
+  sanitizeChipIds,
+  validateDumpId,
+  validateNote,
+} from "../src/main/ipc-validate";
 
 describe("closeDecision (Review Focus: closing while a job runs)", () => {
   it("closes immediately when idle", () => {
@@ -80,5 +86,41 @@ describe("sanitizeChipIds (chips:byIds comes from the renderer)", () => {
     expect(sanitizeChipIds(undefined)).toEqual([]);
     expect(sanitizeChipIds(["x".repeat(300)])).toEqual([]);
     expect(sanitizeChipIds(Array.from({ length: 1000 }, (_, i) => `M/${i}`))).toHaveLength(300);
+  });
+});
+
+describe("validateDumpId (history ids come from the renderer)", () => {
+  it("accepts a plain file name", () => {
+    expect(validateDumpId("24LC64_20261219-140509_read")).toEqual({
+      ok: true,
+      id: "24LC64_20261219-140509_read",
+    });
+  });
+
+  it.each([
+    ["../x"],
+    ["a/b"],
+    ["a\\b"],
+    ["C:\\x"],
+    ["x\0y"],
+    [""],
+    [".."],
+    [5],
+    [null],
+    [undefined],
+  ])("rejects %j", (raw) => {
+    expect(validateDumpId(raw)).toMatchObject({ ok: false });
+  });
+});
+
+describe("validateNote", () => {
+  it("accepts text up to 500 characters and rejects the rest", () => {
+    expect(validateNote("before the firmware change")).toEqual({
+      ok: true,
+      note: "before the firmware change",
+    });
+    expect(validateNote("")).toEqual({ ok: true, note: "" });
+    expect(validateNote("x".repeat(501))).toMatchObject({ ok: false });
+    expect(validateNote(5)).toMatchObject({ ok: false });
   });
 });

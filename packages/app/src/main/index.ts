@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { BrowserWindow, Menu, app, dialog, ipcMain, session, shell } from "electron";
 import {
+  DumpHistory,
   SimulatorTransport,
   UsbTransport,
   createChipDatabase,
@@ -15,7 +16,13 @@ import type { AppSettings, JobEvent } from "../shared/api";
 import { closeDecision } from "./close-policy";
 import { DeviceService, JobBusyError } from "./device-service";
 import { dialogText, type Locale } from "./dialog-text";
-import { isDownloadUrl, sanitizeChipIds, validateJobSpec } from "./ipc-validate";
+import {
+  isDownloadUrl,
+  sanitizeChipIds,
+  validateDumpId,
+  validateJobSpec,
+  validateNote,
+} from "./ipc-validate";
 import { SettingsStore, withRecent } from "./settings";
 import { smoke } from "./smoke";
 import { checkForUpdate, releaseFetcher } from "./update-check";
@@ -76,6 +83,7 @@ async function start(): Promise<void> {
     createTransport: (): Transport => simulator ?? new UsbTransport(nodeUsbBackend),
     chips,
     backupDir: () => settings.get().backupDir ?? defaultBackupDir(),
+    keepReads: () => settings.get().historyKeepReads,
   });
 
   session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
@@ -215,6 +223,39 @@ function registerIpc(
     }
   });
   ipcMain.handle(CH.jobCancel, () => service.cancel());
+  // The history is the backup folder. The renderer names a dump by id only; the path is made here.
+  const history = (): DumpHistory =>
+    new DumpHistory(settings.get().backupDir ?? defaultBackupDir());
+  ipcMain.handle(CH.historyList, () => history().list());
+  ipcMain.handle(CH.historyRead, async (_e, raw: unknown) => {
+    const id = validateDumpId(raw);
+    if (!id.ok) return null;
+    return history()
+      .read(id.id)
+      .catch(() => null);
+  });
+  ipcMain.handle(CH.historyNote, async (_e, rawId: unknown, rawNote: unknown) => {
+    const id = validateDumpId(rawId);
+    const note = validateNote(rawNote);
+    if (!id.ok || !note.ok) return null;
+    return history()
+      .setNote(id.id, note.note)
+      .catch(() => null);
+  });
+  ipcMain.handle(CH.historyRemove, async (_e, raw: unknown) => {
+    const id = validateDumpId(raw);
+    if (!id.ok) return false;
+    return history()
+      .remove(id.id)
+      .then(
+        () => true,
+        () => false,
+      );
+  });
+  ipcMain.handle(CH.historyReveal, (_e, raw: unknown) => {
+    const id = validateDumpId(raw);
+    if (id.ok) shell.showItemInFolder(history().path(id.id));
+  });
   ipcMain.handle(CH.filesOpen, async () => {
     const picked = await dialog.showOpenDialog(window!, { properties: ["openFile"] });
     const file = picked.filePaths[0];

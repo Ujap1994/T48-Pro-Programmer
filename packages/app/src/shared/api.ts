@@ -1,7 +1,14 @@
 /** Types shared by the main process, the preload script and the renderer. */
-import type { ChipEntry, ChipFilter, DeviceInfo, JobPhase, PreflightReport } from "@t48/core";
+import type {
+  ChipEntry,
+  ChipFilter,
+  DeviceInfo,
+  DumpRecord,
+  JobPhase,
+  PreflightReport,
+} from "@t48/core";
 
-export type { ChipEntry, ChipFilter, DeviceInfo, JobPhase, PreflightReport };
+export type { ChipEntry, ChipFilter, DeviceInfo, DumpRecord, JobPhase, PreflightReport };
 
 export interface UpdateInfo {
   version: string;
@@ -27,7 +34,14 @@ export interface JobFailure {
 }
 
 export type JobResult =
-  | { kind: "read"; data: Uint8Array }
+  | {
+      kind: "read";
+      data: Uint8Array;
+      /** The read was kept in the history (`duplicate`: the newest dump of this chip is identical). */
+      saved?: { id: string; duplicate: boolean };
+      /** The read could not be kept in the history; the data above is still valid. */
+      saveError?: string;
+    }
   | {
       kind: "write";
       backupFileName: string;
@@ -85,6 +99,15 @@ export interface T48Api {
     run(spec: JobSpec): Promise<JobOutcome>;
     cancel(): Promise<void>;
     onEvent(callback: (event: JobEvent) => void): () => void;
+  };
+  history: {
+    list(): Promise<DumpRecord[]>;
+    /** The bytes of a dump, or `null` when it is gone. */
+    read(id: string): Promise<Uint8Array | null>;
+    setNote(id: string, note: string): Promise<DumpRecord | null>;
+    remove(id: string): Promise<boolean>;
+    /** Shows the dump in the file manager. */
+    reveal(id: string): Promise<void>;
   };
   files: {
     open(): Promise<{ name: string; data: Uint8Array } | null>;
