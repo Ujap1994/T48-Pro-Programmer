@@ -12,6 +12,11 @@ This guide walks through every function of the app. Screenshots come from the bu
 - [8. Updates](#8-updates)
 - [9. Trying it without hardware](#9-trying-it-without-hardware)
 - [10. When something goes wrong](#10-when-something-goes-wrong)
+- [11. The hex editor](#11-the-hex-editor)
+- [12. File formats](#12-file-formats)
+- [13. Compare and checksums](#13-compare-and-checksums)
+- [14. The programmer's calculator](#14-the-programmers-calculator)
+- [15. The register view](#15-the-register-view)
 
 ## 1. Connecting the programmer
 
@@ -132,3 +137,72 @@ its contents while the app runs.
 
 Every error message has a **Details** section with the technical text, useful for bug reports
 (it contains no serial numbers or personal data).
+
+## 11. The hex editor
+
+The **Editor** tab works on the data you read from a chip or opened from a file. The same data is what
+**Write file to chip** and **Verify against file** use, so you can fix a byte and write it back.
+
+![Hex editor](img/09-editor.png)
+
+- **Move and select:** click a byte, or use the arrow keys, Home/End and Page Up/Down. Hold Shift (or drag)
+  to select a range.
+- **Type:** in *Hex* mode type two hexadecimal digits per byte; in *ASCII* mode type characters. The length
+  of the data never changes, so there is no insert or delete.
+- **Undo and redo:** `Ctrl/Cmd+Z` and `Ctrl/Cmd+Shift+Z` (or `Ctrl+Y`). Undo restores the exact bytes.
+  Changed bytes are shown in orange, and the tab shows a dot while there are unsaved changes.
+- **Find and replace** (`Ctrl/Cmd+F`): search hex bytes (`DE AD ?? EF`, where `??` matches any byte) or text.
+  **Replace all** needs a replacement of the *same length*, because the data size is fixed; it is one undo step.
+- **Go to** (`Ctrl/Cmd+G`): jump to an offset (`0x1F40` or decimal).
+- **Fill:** fills the selection with a repeated pattern.
+- **Bookmarks** (`Ctrl/Cmd+B`): mark offsets and jump back to them.
+- **Data inspector:** the bytes at the cursor as 8/16/32/64-bit integers (both byte orders), floats and ASCII.
+
+If you open a file or read a chip while there are unsaved edits, the app asks before discarding them.
+
+## 12. File formats
+
+**Open file…** recognizes **binary**, **Intel HEX** (`.hex`) and **Motorola S-record** (`.srec`, `.s19`)
+automatically. HEX and S-record files are placed at their addresses, and gaps are filled with `0xFF`.
+A damaged file is refused with the line number (bad checksum, odd number of digits, missing end record,
+overlapping records), never half-loaded.
+
+**Save as…** writes binary, Intel HEX or S-record. Saving clears the "modified" marker.
+
+## 13. Compare and checksums
+
+![Compare with the original](img/12-compare.png)
+
+**Compare** shows what differs, either from the original (your own edits) or from another file, with the
+number of differing bytes and ranges, highlighting in the editor and *Next / Previous difference*.
+
+**Checksums** calculates CRC-8/16/32 variants, simple sums, MD5, SHA-1 and SHA-256 for the whole data or
+for the selection. Press **Calculate**, then copy a value.
+
+## 14. The programmer's calculator
+
+![Programmer's calculator](img/10-calculator.png)
+
+Type an expression such as `0xFF & (1 << 4)`, `rol(0x81, 1)` or `'A' + 1`. Numbers can be decimal,
+`0x` hex, `0b` binary, `0o` octal or a character in quotes. Operators: `+ - * / % & | ^ ~ << >>` and
+parentheses; functions: `rol`, `ror`, `swap`, `bcd`, `unbcd`.
+
+Choose the **width** (8 to 64 bit), **signed** or unsigned and the **byte order**. The result is shown as
+decimal, hexadecimal, binary, octal, ASCII, BCD, bytes and byte-swapped value. In the **bit grid** click
+a bit to toggle it. The calculator never evaluates program code. Invalid input shows an error and
+division by zero is refused.
+
+The last section turns a date and time into the seven **DS1307 time registers** (BCD, weekday 1 to 7),
+for programming an RTC.
+
+## 15. The register view
+
+![Register view](img/11-registers.png)
+
+Pick a device and a register, enter a value (or load a byte from the editor data) and see the register bit
+by bit with the meaning of each field. The **display settings** (number base, bits per group, bit order,
+field names, reserved bits) are remembered.
+
+The bundled register descriptions (DS1307, DS3231) were entered from datasheets and are marked
+**not verified**. More devices can be added as small JSON files, see
+[`data/registers/README.md`](../data/registers/README.md).

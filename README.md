@@ -28,21 +28,24 @@
 The official programmer software only runs on Windows. This project gives the T48 a native,
 cross-platform application with a clear interface, safety checks, and a scriptable command line.
 
-## What it does today (v0.1)
+## What it does today (v0.2)
 
 | Area | Status |
 |------|--------|
 | Chip list | 29,700+ T48 chips with search, filters (manufacturer, package, support level) and a *how to insert the chip* graphic |
 | I²C EEPROMs (24Cxx) | Read, write, verify, with automatic backup before every write |
-| Hex view | Fast hex viewer for large dumps |
+| Hex editor | Edit bytes by typing (hex or ASCII), undo/redo, find and replace with wildcards, fill, bookmarks, data inspector, go to offset; fast on large files |
+| Programmer's calculator | BIN / OCT / DEC / HEX / ASCII / BCD, expressions with bit operations, clickable bit grid, byte order, and the time as RTC (DS1307) registers |
+| Register view | Shows a register bit by bit, with display settings (base, grouping, bit order, names, reserved bits) |
+| Files | Binary, Intel HEX and S-record, detected automatically; compare two buffers; CRC, sums, MD5, SHA-1, SHA-256 |
 | Safety | Over-current check right after power-up, support-level warnings, chip-size check, automatic backup. See [Safety](docs/safety.md) for what is **not** checked yet |
-| Command line | `t48` with JSON output and stable exit codes. See [CLI](docs/cli.md) |
+| Command line | `t48` with JSON output and stable exit codes, also `calc`, `checksum`, `diff` and `convert`. See [CLI](docs/cli.md) |
 | Simulator | A virtual T48 with a virtual chip, so everything can be tried and tested without hardware |
 | Languages | English and German, switchable while the app runs |
 | Updates | A background check tells you when a newer version exists. **Nothing is installed automatically** |
 
-More is planned: SPI flash, programmer's calculator, register views, diagnostics, RTC programming
-and more. See the [Roadmap](ROADMAP.md) for what is planned, in which order, and how much to trust it.
+More is planned: SPI flash and other memory families, profiles and dump history, diagnostics, RTC
+programming and more. See the [Roadmap](ROADMAP.md) for what is planned, in which order, and how much to trust it.
 
 ### How much to trust a chip
 
@@ -68,6 +71,10 @@ reports with real chips are the most valuable contribution, see [Contributing](C
 | Safety checks are listed honestly, including those that are not available | Surface-mount packages show that an adapter is needed |
 | ![German interface](docs/img/07-german.png) | ![Update notification](docs/img/06-update.png) |
 | English and German, switchable at runtime | Update notice with *Cancel*, *Download* and *Skip this version* |
+| ![Hex editor](docs/img/09-editor.png) | ![Compare with the original](docs/img/12-compare.png) |
+| Hex editor with search, selection and data inspector | Changes are highlighted and can be compared with the original |
+| ![Programmer's calculator](docs/img/10-calculator.png) | ![Register view](docs/img/11-registers.png) |
+| Programmer's calculator with bit grid and RTC registers | Register view with configurable display |
 
 ## Install
 

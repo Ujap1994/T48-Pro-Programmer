@@ -49,13 +49,15 @@ SPI flash (25xx), Microwire (93Cxx), parallel EEPROM/EPROM/flash, SRAM; file
 formats BIN, Intel HEX, S-Record. Each family enters as *Experimental* or
 *Trace-verified* and moves up as chips are tested.
 
-### Phase 3 — Tools · `v0.3`
-- Programmer's calculator: BIN / DEC / HEX / ASCII / BCD, bit operations,
-  two's complement, endianness, CRC, time-to-bytes.
-- Register / fuse views with configurable presentation (hex/bin/dec, bit names,
-  grouping) and community-contributed register descriptions.
-- Diff of two dumps, checksums (CRC, MD5, SHA), profiles ("jobs"),
-  dump history, full hex editor (search/replace, bookmarks, undo/redo, fill).
+### Phase 3 — Tools · `v0.2` (done)
+- Programmer's calculator: BIN / OCT / DEC / HEX / ASCII / BCD, bit operations, two's complement,
+  endianness, clickable bit grid, time as DS1307 registers.
+- Hex editor: typing, undo/redo, find and replace with wildcards, fill, bookmarks, data inspector.
+- Register view with configurable display and community-contributed register descriptions.
+- Compare two buffers, checksums (CRC, sums, MD5, SHA), binary / Intel HEX / S-record import and export.
+- Command line: `calc`, `checksum`, `diff`, `convert`.
+
+*Still open from this phase:* profiles ("jobs") and dump history.
 
 ### Phase 4 — Diagnostics · `v0.4`
 Self-test, over-current status, live voltage readout, ZIF pin monitor, chip ID

@@ -5,6 +5,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
+### Added
+
+- **Hex editor:** typing in hex or ASCII mode, undo/redo, find and replace with wildcards, fill, bookmarks,
+  go to offset, a data inspector, and a prompt before unsaved edits are discarded.
+- **Programmer's calculator:** BIN/OCT/DEC/HEX/ASCII/BCD, expressions with bit operations and rotate/swap/BCD
+  functions, width, signedness and byte order, a clickable bit grid, and the time as DS1307 registers.
+- **Register view** with configurable display (number base, grouping, bit order, names, reserved bits),
+  remembered between runs. Bundled, unverified descriptions for DS1307 and DS3231.
+- **Files:** Intel HEX and S-record import and export next to binary, detected automatically; damaged files are
+  refused with the line number.
+- **Compare** two buffers (with the original or with a file) and **checksums** (nine CRC variants, sums, MD5,
+  SHA-1, SHA-256).
+- Command line: `t48 calc`, `t48 checksum`, `t48 diff`, `t48 convert`.
+
 ## [0.1.0] - 2026-12-19
 
 First version.

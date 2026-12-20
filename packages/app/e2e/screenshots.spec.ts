@@ -68,6 +68,29 @@ test("documentation screenshots", async () => {
   await win.locator(".detail").waitFor();
   await shot(win, "08-adapter-package.png");
 
+  // ---- Phase 3 tools ----
+  await win.getByRole("tab", { name: /Editor/ }).click();
+  await win.locator('.ed-bytes [data-offset="16"]').click();
+  await win.keyboard.type("CAFEBABE");
+  await win.keyboard.press("ControlOrMeta+f");
+  await win.getByLabel("Search for").fill("CA FE");
+  await win.getByRole("button", { name: "Next", exact: true }).click();
+  await shot(win, "09-editor.png");
+  await win.getByRole("tab", { name: "Compare" }).click();
+  await win.getByRole("button", { name: "With the original (my changes)" }).click();
+  await win.getByTestId("diff-summary").waitFor();
+  await shot(win, "12-compare.png");
+
+  await win.getByRole("tab", { name: "Calculator" }).click();
+  await win.getByLabel("Expression").fill("0xFF & (1 << 4)");
+  await win.locator('input[type="datetime-local"]').fill("2026-12-20T13:45:09");
+  await shot(win, "10-calculator.png");
+
+  await win.getByRole("tab", { name: "Registers" }).click();
+  await win.getByRole("combobox", { name: "Register", exact: true }).selectOption("7");
+  await win.getByLabel("Value").fill("0x93");
+  await shot(win, "11-registers.png");
+
   await app.close();
   server.close();
 });
