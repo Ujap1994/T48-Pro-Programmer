@@ -13,7 +13,7 @@ The CLI uses the same engine as the app. It is meant for scripts and for other p
 | `t48 devices` | List connected programmers |
 | `t48 info` | Show model, firmware and USB details of the programmer |
 | `t48 chips <query>` | Search the chip list. Filters: `--manufacturer`, `--type`, `--package`, `--support`, `--limit N` |
-| `t48 read --chip <id> --out <file>` | Read the whole chip into a file |
+| `t48 read --chip <id> --out <file>` | Read the whole chip into a file. Works for every chip that is *experimental*, *trace-verified* or *hardware-verified* (see below) |
 | `t48 write --chip <id> --in <file>` | Write a file to a chip: safety checks, automatic backup, write, verify |
 | `t48 verify --chip <id> --in <file>` | Compare a chip with a file |
 | `t48 diag` | Read the programmer's supply rails and the level of every pin. Drives no pin: `--pulls none\|up\|down` switches pull resistors, `--scan` samples pull-down and pull-up and names stuck pins (see [Diagnostics](#diagnostics-t48-diag-and-t48-selftest)) |
@@ -35,7 +35,19 @@ exists for several manufacturers is refused with a list of the full ids. Find id
 |--------|---------|
 | `--backup-dir <dir>` | Folder for the automatic backup (default `./t48-backups`) |
 | `--dry-run` | Run the safety checks and the size check, write nothing |
-| `--force` | Continue although a safety check failed. Cannot make an unsupported chip programmable |
+| `--force` | Continue although a safety check failed. Cannot make an unsupported chip programmable and does not cover the chip ID |
+| `--ignore-chip-id` | Do not compare the chip ID (also for `read` and `verify`) |
+
+### Reading, and the chip ID
+
+`read`, `verify` and `write` compare the chip's ID with the selected chip before they start, **for chips that have an
+ID** (most flash, EPROM and SPI memories; 24Cxx chips have none). A mismatch or an empty socket exits with `4` and error
+`CHIP_ID_MISMATCH`, whose message names the expected and the found ID; nothing is read or written. `--ignore-chip-id`
+skips the comparison (the reference tool's `-y`; for `write` the report shows a warning, and `--force` never covers a
+wrong ID). A profile (`t48 job`) cannot be run with `--ignore-chip-id`.
+
+`t48 chips --support trace-verified` lists the chips that can be **read but not written**; `write` refuses them
+(exit `4`, "can be read but not written yet").
 
 ### Profiles (`t48 job`)
 
@@ -101,7 +113,7 @@ self-test is **experimental**: it passed on one real programmer (one device, one
 | `1` | Unexpected error |
 | `2` | Usage problem, chip not supported, or data that does not fit the chip |
 | `3` | Programmer not found, busy, access denied, or connection lost |
-| `4` | A safety check failed |
+| `4` | A safety check failed, or the chip ID does not match (`CHIP_ID_MISMATCH`) |
 | `5` | Verification failed (data differs) |
 | `6` | The programmer reported over-current |
 | `130` | Cancelled (Ctrl+C) |

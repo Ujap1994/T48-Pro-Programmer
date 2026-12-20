@@ -13,9 +13,9 @@ Milestones are ordered by dependency, not by date. A phase is done when its
 | Level | Meaning |
 |-------|---------|
 | **Hardware-verified** | Exercised on a real T48 with a real chip. |
-| **Trace-verified** | Our USB traffic is byte-identical to recorded reference traffic; tested with the simulator, not yet on a real chip. |
+| **Trace-verified** | Read only: the requests of a read are identical to the reference tool's (compared for every readable chip, without hardware); not yet tested on a real chip. |
 | **Experimental** | Implemented from reference code; not verified. Use with a spare chip. |
-| **Listed** | In the chip database, protocol not implemented yet. |
+| **Listed** | In the chip database; this version cannot read or program it yet. |
 
 Help moves things up this ladder: a test report with a real chip is the most
 valuable contribution (see [CONTRIBUTING](CONTRIBUTING.md)).

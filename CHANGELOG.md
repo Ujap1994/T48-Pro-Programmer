@@ -5,6 +5,35 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Reading about 14,000 more memories**, as *trace-verified* chips (read only): SPI, Microwire, parallel EEPROM, EPROM and
+  flash, SRAM, and more. The requests of a read were compared with the reference tool for every one of these chips
+  (without a programmer): the whole read for a sample of 128 chips, the first requests (version, power-up, ID check,
+  first blocks) for all 14,057 that the reference can load. They send exactly the same requests. None of them has been
+  tried on a real chip yet. Writing stays limited to I²C EEPROMs.
+- **Chip ID comparison** before reading or writing a chip that has an ID, as the reference tool does: the chip is powered
+  up for a moment, its ID is read and compared. A wrong chip (or an empty socket) stops the job before anything is read or
+  written, and the message names both IDs. A read can continue anyway (**Read anyway** in the app, `--ignore-chip-id` on
+  the command line); a write cannot be forced past a wrong ID.
+- The simulator answers the ID of the chip that is inserted, so every family can be tried without hardware.
+- `tools/chipdb/read-compare.ts` and a fixture of the reference's requests; the method is described in
+  `tools/trace/read-reference.md`.
+- The `BEGIN_TRANSACTION` message equals the reference tool's for 29,191 of 29,735 chips (the remaining 544 are NAND flash).
+
+### Changed
+
+- Each chip now says what it can do: *read*, *write*. The Write button is disabled for a chip that can only be read, and the
+  Verify button needs only reading. Profiles follow the same rule (a read-only chip can be read and verified, not written).
+- Five I²C chips with a second memory area (`AT24RF08A/B/C`, `PCA24S08`) and three entries that the reference tool cannot
+  load (`AT28C256E` and its package variants) are *listed only* again: this version cannot read them as the reference does.
+
+### Fixed
+
+- 16-bit memories are addressed in words, as the reference tool does (the block address is half the byte address). Found
+  by the comparison above, before any such chip was read.
+- SPI chips carry the programming clock in the power-up message, as the reference does.
+
 ## [0.4.1] - 2026-12-20
 
 ### Added

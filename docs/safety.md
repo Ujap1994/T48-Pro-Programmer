@@ -69,11 +69,11 @@ That would destroy a chip. So:
 | Check | What it does | Status |
 |-------|--------------|--------|
 | Programmer | Firmware version is known. A firmware that was never tested with the app produces a note; the programmer's firmware is **never changed** | Done |
-| Chip support | Shows the support level. *Listed only* chips are refused; *experimental* chips produce a warning | Done |
+| Chip support | Shows the support level. *Listed only* chips are refused; *experimental* and *trace-verified* chips produce a warning; a chip that can only be read is refused for writing | Done |
 | **Over-current** | Read **immediately after** the chip is powered up, and after every block. If the programmer reports over-current, the chip is powered down at once and the job stops | Done |
 | **Pin contacts** | Whether every pin makes contact | **Not available yet** |
 | **Orientation** | Whether the chip sits the right way round | **Not available yet** |
-| Chip ID | Compares the ID a chip reports with the selected chip | Not available yet (24Cxx chips have no ID) |
+| **Chip ID** | For a chip that has an ID: powers it up for a moment, reads its ID and compares it with the selected chip, exactly as the reference tool does. A mismatch (or an empty socket) stops the job before anything is read or written; for **writing** `--force` does not override it. A read can be told to continue anyway (the reference tool's `-y`) | Done (24Cxx chips have no ID and skip it) |
 
 ### Why contact and orientation are not checked
 

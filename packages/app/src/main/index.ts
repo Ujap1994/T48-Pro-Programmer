@@ -40,6 +40,10 @@ if (process.env.T48_USER_DATA) app.setPath("userData", process.env.T48_USER_DATA
 const SIM_LATENCY_MS = Number(process.env.T48_SIM_LATENCY_MS ?? 0) || 0;
 const UPDATE_API = process.env.T48_UPDATE_API;
 const SIM_BUSY = process.env.T48_SIM_BUSY === "1";
+/** Test hook: the simulated socket holds a chip with this ID (hex) instead of the selected chip's own. */
+const SIM_CHIP_ID = process.env.T48_SIM_CHIP_ID
+  ? Number.parseInt(process.env.T48_SIM_CHIP_ID, 16)
+  : undefined;
 /** Test hooks for the simulator's diagnostics: stuck pins ("5,9"), a weak USB port, a broken protection. */
 const pinList = (value: string | undefined): number[] | undefined =>
   value ? value.split(",").map(Number).filter(Number.isInteger) : undefined;
@@ -122,7 +126,7 @@ async function start(): Promise<void> {
     : undefined;
   const service = new DeviceService({
     createTransport: (): Transport => simulator ?? new UsbTransport(nodeUsbBackend),
-    insertChip: (chip) => simulator?.insert(chip),
+    insertChip: (chip) => simulator?.insert(chip, SIM_CHIP_ID),
     chips,
     backupDir: () => settings.get().backupDir ?? defaultBackupDir(),
     keepReads: () => settings.get().historyKeepReads,

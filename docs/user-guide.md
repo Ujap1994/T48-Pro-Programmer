@@ -74,6 +74,16 @@ Select the chip and press **Read chip**. A progress bar shows the work, and **Ca
 safely (the chip is powered down). The result appears in the hex view, and **Save as…** stores it in a file.
 Every read is also kept in the [dump history](#16-dump-history) automatically.
 
+**Chip ID.** Many memories (flash, EPROM, SPI flash) report an ID. Before such a chip is read, the app powers it up
+for a moment and compares the ID with the selected chip, as the reference tool does. If another chip (or none) is in
+the socket, nothing is read and the message names both IDs, for example *expected 0xBFC4, found 0x0000*. Check the
+chip and its insertion graphic. If you are sure (a database entry can be wrong), **Read anyway (ignore the chip ID)**
+reads regardless; this is only offered for reading, never for writing.
+
+**Read-only chips.** A chip with the badge *Trace-verified* can be read and verified against a file, but not written:
+the write button says so. Reading does not change the chip, but remember that its request sequence was only compared
+with the reference tool, not tested on a real chip yet. A chip that is *Listed only* cannot be read either.
+
 ![Reading a chip](img/02-read-hex.png)
 
 ## 5. Writing and verifying
@@ -144,6 +154,7 @@ its contents while the app runs.
 | *Access to the programmer was denied* | Windows: install a WinUSB driver. Linux: install the [udev rule](../packaging/linux/60-t48-programmer.rules) on the host (also for Flatpak and Snap; a Snap needs `sudo snap connect t48-pro-programmer:raw-usb` once) |
 | *Lost contact with the programmer* | Check the cable; the chip was powered down. A half-written chip must be written again; your backup is in the backup folder |
 | *The programmer reported over-current* | The chip was powered down. Check the chip, its orientation and the insertion graphic |
+| *The chip in the socket is not the selected one* | The ID of the chip does not match. Check the chip and its orientation; **Read anyway** is available for reads when you are sure |
 | *The file has N bytes, but this chip holds M bytes* | Use a file of exactly the chip size |
 
 Every error message has a **Details** section with the technical text, useful for bug reports

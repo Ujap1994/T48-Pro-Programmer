@@ -75,6 +75,13 @@ describe("checkChipId", () => {
     expect(sim.powered).toBe(false);
   });
 
+  it("a chip can be inserted with another ID than its own (a wrong or damaged chip)", async () => {
+    const sim = new SimulatorTransport();
+    sim.insert(withId, 0x1234);
+    const device = await T48Device.connect(sim);
+    expect(await checkChipId(device, withId)).toMatchObject({ ok: false, found: 0x1234 });
+  });
+
   it("an empty socket (the programmer reads zeros) does not match", async () => {
     const device = await T48Device.connect(new SimulatorTransport());
     expect(await checkChipId(device, withId)).toMatchObject({ ok: false, found: 0 });

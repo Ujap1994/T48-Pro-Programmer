@@ -47,7 +47,7 @@ cross-platform application with a clear interface, safety checks, and a scriptab
 | Languages | English and German, switchable while the app runs |
 | Updates | A background check tells you when a newer version exists. **Nothing is installed automatically** |
 
-More is planned: SPI flash and other memory families, chip ID detection, RTC programming and more. See the [Roadmap](ROADMAP.md) for what is planned, in which order, and how much to trust it.
+More is planned: writing the other memory families (needs real chips), chip detection by ID, RTC programming and more. See the [Roadmap](ROADMAP.md) for what is planned, in which order, and how much to trust it.
 
 ### How much to trust a chip
 
@@ -56,12 +56,14 @@ Every chip shows how well it has been tested:
 | Level | Meaning |
 |-------|---------|
 | **Hardware-verified** | Exercised on a real T48 with a real chip |
-| **Trace-verified** | Matches recorded traffic of a reference tool; not tested on a real chip yet |
-| **Experimental** | Implemented, but not tested on this chip. Use a spare chip |
-| **Listed only** | In the list, but this version cannot program it yet |
+| **Trace-verified** | **Read only.** The requests of a read are identical to those of a reference tool (checked for every readable chip, without hardware); not tested on a real chip yet |
+| **Experimental** | Read and write implemented, but not tested on this chip. Use a spare chip |
+| **Listed only** | In the list, but this version can neither read nor program it yet |
 
-Right now the **24LC64** is hardware-verified. The rest of the 24Cxx family is experimental. Test
-reports with real chips are the most valuable contribution, see [Contributing](CONTRIBUTING.md).
+Right now the **24LC64** is hardware-verified. The rest of the 24Cxx family is experimental, and about
+14,000 more memories (SPI, Microwire, parallel EEPROM / EPROM / flash, SRAM, …) are **trace-verified for reading**.
+Before a chip that has an ID is read or written, its **ID is compared** with the selected chip.
+Test reports with real chips are the most valuable contribution, see [Contributing](CONTRIBUTING.md).
 
 ## Screenshots
 

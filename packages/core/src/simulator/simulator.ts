@@ -88,9 +88,9 @@ export class SimulatorTransport implements Transport {
     });
   }
 
-  /** "Inserts" a chip: the simulator answers the chip ID of that chip from now on. */
-  insert(chip: ChipEntry): void {
-    this.idInfo = { value: chip.chipId, type: 1 };
+  /** "Inserts" a chip: the simulator answers the chip ID of that chip from now on (or `id`, for a wrong chip). */
+  insert(chip: ChipEntry, id: number = chip.chipId): void {
+    this.idInfo = { value: id, type: 1 };
   }
 
   /** Every pin command (reset, pulls, drivers, outputs) received so far, in order. */
