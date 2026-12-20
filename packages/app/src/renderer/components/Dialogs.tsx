@@ -122,6 +122,21 @@ export function SettingsDialog({
           <small className="muted">{t("settings.updateCheck.hint")}</small>
         </span>
       </label>
+      <label className="field row">
+        <span>{t("settings.keepReads")}</span>
+        <input
+          type="number"
+          min={0}
+          max={1000}
+          step={1}
+          value={settings.historyKeepReads}
+          onChange={(e) => {
+            const n = e.target.valueAsNumber;
+            if (Number.isInteger(n) && n >= 0 && n <= 1000) onChange({ historyKeepReads: n });
+          }}
+        />
+      </label>
+      <p className="muted small">{t("settings.keepReads.hint")}</p>
       <p className="muted small">
         {t("settings.backupDir")}: <code>{backupDir}</code>
       </p>

@@ -4,6 +4,7 @@ export const en = {
 
   "device.connected": "T48 connected",
   "device.disconnected": "No T48 found",
+  "device.busy": "T48 in use by another program",
   "device.checking": "Looking for the T48…",
   "device.simulator": "Simulator",
   "device.firmware": "Firmware {version}",
@@ -25,6 +26,15 @@ export const en = {
   "chips.package": "Package",
   "chips.support": "Support",
   "chips.all": "All",
+  "chips.scope.label": "Show",
+  "chips.scope.all": "All",
+  "chips.scope.favorites": "Favourites",
+  "chips.scope.recent": "Recent",
+  "chips.favorite.add": "Add {name} to favourites",
+  "chips.favorite.remove": "Remove {name} from favourites",
+  "chips.noFavorites": "No favourites yet. Star a chip to find it here quickly.",
+  "chips.noRecent": "No recent chips yet. Chips you read, write or verify appear here.",
+  "chip.favorite": "Favourite",
   "chips.select": "Select a chip to begin.",
   "chips.loading": "Loading…",
 
@@ -136,7 +146,10 @@ export const en = {
   "settings.updateCheck": "Check for new versions",
   "settings.updateCheck.hint":
     "Asks GitHub once a day whether a newer version exists. Nothing is installed automatically.",
-  "settings.backupDir": "Backups are saved in",
+  "settings.backupDir": "Backups and read dumps are saved in",
+  "settings.keepReads": "Reads to keep",
+  "settings.keepReads.hint":
+    "The history keeps this many of your latest reads. 0 = do not save reads. Backups made before writing and dumps with a note are never deleted.",
   "settings.about": "About",
   "settings.version": "Version {version}",
   "settings.license":

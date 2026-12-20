@@ -12,7 +12,15 @@ import type { ChipEntry } from "../../shared/api";
  */
 const PLACEMENT_VERIFIED = new Set<string>(["DIP8"]);
 
-export function ChipDetail({ chip }: { chip: ChipEntry | undefined }) {
+export function ChipDetail({
+  chip,
+  favorite,
+  onToggleFavorite,
+}: {
+  chip: ChipEntry | undefined;
+  favorite: boolean;
+  onToggleFavorite: () => void;
+}) {
   const t = useT();
   if (!chip) {
     return (
@@ -39,7 +47,18 @@ export function ChipDetail({ chip }: { chip: ChipEntry | undefined }) {
   return (
     <section className="card detail" aria-label={chip.name}>
       <div className="detail-info">
-        <h2>{chip.name}</h2>
+        <div className="detail-title">
+          <h2>{chip.name}</h2>
+          <button
+            className="star"
+            aria-pressed={favorite}
+            aria-label={t("chip.favorite")}
+            title={t("chip.favorite")}
+            onClick={onToggleFavorite}
+          >
+            {favorite ? "★" : "☆"}
+          </button>
+        </div>
         <SupportBadge level={chip.support} />
         <p className="muted">{t(`support.hint.${chip.support}`)}</p>
         <dl>

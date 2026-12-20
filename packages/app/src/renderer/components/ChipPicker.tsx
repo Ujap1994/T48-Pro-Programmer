@@ -13,6 +13,9 @@ export function SupportBadge({ level }: { level: ChipEntry["support"] }) {
   return <span className={`badge ${level}`}>{t(`support.${level}`)}</span>;
 }
 
+export type Scope = "all" | "favorites" | "recent";
+const SCOPES: Scope[] = ["all", "favorites", "recent"];
+
 export function ChipPicker(props: {
   query: string;
   onQuery: (q: string) => void;
@@ -22,6 +25,13 @@ export function ChipPicker(props: {
   result: { total: number; chips: ChipEntry[] } | undefined;
   selectedId: string | undefined;
   onSelect: (chip: ChipEntry) => void;
+  scope: Scope;
+  onScope: (scope: Scope) => void;
+  /** The starred chips (ids). */
+  favorites: ReadonlySet<string>;
+  onToggleFavorite: (chip: ChipEntry) => void;
+  /** Favourites or recents are selected and there are none at all (not: none match the search). */
+  scopeEmpty: boolean;
 }) {
   const t = useT();
   const { filter, onFilter, result } = props;
@@ -56,24 +66,38 @@ export function ChipPicker(props: {
         onChange={(e) => props.onQuery(e.target.value)}
         autoFocus
       />
-      <div className="filters">
-        {select(
-          t("chips.manufacturer"),
-          filter.manufacturer,
-          props.facets?.manufacturers ?? [],
-          (v) => onFilter({ ...filter, manufacturer: v }),
-        )}
-        {select(t("chips.package"), filter.package, props.facets?.packages ?? [], (v) =>
-          onFilter({ ...filter, package: v }),
-        )}
-        {select(
-          t("chips.support"),
-          filter.support,
-          SUPPORT,
-          (v) => onFilter({ ...filter, support: v as ChipFilter["support"] }),
-          (v) => t(`support.${v as ChipEntry["support"]}`),
-        )}
+      <div className="scope" role="radiogroup" aria-label={t("chips.scope.label")}>
+        {SCOPES.map((scope) => (
+          <button
+            key={scope}
+            role="radio"
+            aria-checked={props.scope === scope}
+            onClick={() => props.onScope(scope)}
+          >
+            {t(`chips.scope.${scope}`)}
+          </button>
+        ))}
       </div>
+      {props.scope === "all" && (
+        <div className="filters">
+          {select(
+            t("chips.manufacturer"),
+            filter.manufacturer,
+            props.facets?.manufacturers ?? [],
+            (v) => onFilter({ ...filter, manufacturer: v }),
+          )}
+          {select(t("chips.package"), filter.package, props.facets?.packages ?? [], (v) =>
+            onFilter({ ...filter, package: v }),
+          )}
+          {select(
+            t("chips.support"),
+            filter.support,
+            SUPPORT,
+            (v) => onFilter({ ...filter, support: v as ChipFilter["support"] }),
+            (v) => t(`support.${v as ChipEntry["support"]}`),
+          )}
+        </div>
+      )}
       <p className="muted count" aria-live="polite">
         {result ? t("chips.count", { count: result.total }) : t("chips.loading")}
         {result && result.total > result.chips.length
@@ -82,7 +106,12 @@ export function ChipPicker(props: {
       </p>
       <ul className="chip-list" role="listbox" aria-label={t("chips.title")}>
         {result?.chips.map((chip) => (
-          <li key={chip.id} role="option" aria-selected={chip.id === props.selectedId}>
+          <li
+            key={chip.id}
+            className="chip-item"
+            role="option"
+            aria-selected={chip.id === props.selectedId}
+          >
             <button
               className={`chip-row${chip.id === props.selectedId ? " selected" : ""}`}
               onClick={() => props.onSelect(chip)}
@@ -93,9 +122,28 @@ export function ChipPicker(props: {
               </span>
               <SupportBadge level={chip.support} />
             </button>
+            <button
+              className="star"
+              aria-pressed={props.favorites.has(chip.id)}
+              aria-label={t(
+                props.favorites.has(chip.id) ? "chips.favorite.remove" : "chips.favorite.add",
+                {
+                  name: chip.name,
+                },
+              )}
+              onClick={() => props.onToggleFavorite(chip)}
+            >
+              {props.favorites.has(chip.id) ? "★" : "☆"}
+            </button>
           </li>
         ))}
-        {result && result.chips.length === 0 && <li className="empty">{t("chips.none")}</li>}
+        {result && result.chips.length === 0 && (
+          <li className="empty">
+            {props.scopeEmpty
+              ? t(props.scope === "favorites" ? "chips.noFavorites" : "chips.noRecent")
+              : t("chips.none")}
+          </li>
+        )}
       </ul>
     </section>
   );

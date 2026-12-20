@@ -36,6 +36,7 @@ const SIMULATOR = process.env.T48_SIMULATOR === "1" || process.argv.includes("--
 if (process.env.T48_USER_DATA) app.setPath("userData", process.env.T48_USER_DATA);
 const SIM_LATENCY_MS = Number(process.env.T48_SIM_LATENCY_MS ?? 0) || 0;
 const UPDATE_API = process.env.T48_UPDATE_API;
+const SIM_BUSY = process.env.T48_SIM_BUSY === "1";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_SEARCH_RESULTS = 200;
 
@@ -80,7 +81,9 @@ async function start(): Promise<void> {
   const settings = new SettingsStore(join(app.getPath("userData"), "settings.json"));
   await settings.load();
   const chips = createChipDatabase(readChipsFile(chipsPath()));
-  const simulator = SIMULATOR ? new SimulatorTransport({ latencyMs: SIM_LATENCY_MS }) : undefined;
+  const simulator = SIMULATOR
+    ? new SimulatorTransport({ latencyMs: SIM_LATENCY_MS, faults: { busy: SIM_BUSY } })
+    : undefined;
   const service = new DeviceService({
     createTransport: (): Transport => simulator ?? new UsbTransport(nodeUsbBackend),
     chips,

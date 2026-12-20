@@ -267,6 +267,52 @@ button.link {
   padding: 16px;
   color: var(--muted);
 }
+.scope {
+  display: flex;
+  gap: 4px;
+  margin: 10px 0 0;
+}
+.scope button {
+  flex: 1;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.scope button[aria-checked="true"] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--accent);
+}
+.chip-item {
+  display: flex;
+  align-items: stretch;
+}
+.chip-item .chip-row {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.star {
+  border: none;
+  background: transparent;
+  padding: 0 10px;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--muted);
+}
+.star:hover {
+  color: var(--warn);
+}
+.star[aria-pressed="true"] {
+  color: var(--warn);
+}
+.detail-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.detail-title .star {
+  padding: 0 6px;
+  font-size: 20px;
+}
 .chip-row {
   width: 100%;
   text-align: left;

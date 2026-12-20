@@ -12,11 +12,12 @@ import { Editor } from "./components/Editor";
 import { Registers } from "./components/Registers";
 import { Tabs, type TabId } from "./components/Tabs";
 import { ChipDetail } from "./components/ChipDetail";
-import { ChipPicker } from "./components/ChipPicker";
+import { ChipPicker, type Scope } from "./components/ChipPicker";
 import { ConfirmDiscard, ConfirmWrite, SettingsDialog, UpdateDialog } from "./components/Dialogs";
 import { Header } from "./components/Header";
 import { I18nProvider, useT } from "./i18n/context";
 import { hasKey, pickLanguage, type Key } from "./i18n";
+import { filterChips, toggleFavorite } from "./lib/chip-lists";
 import { formatBytes } from "./lib/format";
 import { saveName } from "./lib/save-name";
 import type {
@@ -83,6 +84,8 @@ function Main({
   const [facets, setFacets] = useState<{ manufacturers: string[]; packages: string[] }>();
   const [result, setResult] = useState<{ total: number; chips: ChipEntry[] }>();
   const [chip, setChip] = useState<ChipEntry>();
+  const [scope, setScope] = useState<Scope>("all");
+  const [library, setLibrary] = useState<ChipEntry[]>();
   const [tab, setTab] = useState<TabId>("chip");
   const [editor, setEditor] = useState<HexEditor>();
   const [baseline, setBaseline] = useState<Uint8Array>();
@@ -130,6 +133,17 @@ function Main({
     return () => clearTimeout(id);
   }, [query, filter]);
 
+  // Favourites and recents: the chips come from their ids, then the search text narrows them.
+  useEffect(() => {
+    if (scope === "all") return;
+    const ids = scope === "favorites" ? settings.favoriteChips : settings.recentChips;
+    let current = true;
+    void api.chips.byIds(ids).then((chips) => current && setLibrary(chips));
+    return () => {
+      current = false;
+    };
+  }, [scope, settings.favoriteChips, settings.recentChips]);
+
   const failureMessage = (outcome: Extract<JobOutcome, { ok: false }>): Message => {
     const { code, message: detail, extra } = outcome.failure;
     if (code === "ABORTED") return { tone: "info", text: t("job.cancelled") };
@@ -154,6 +168,7 @@ function Main({
     const outcome = await api.job.run(spec);
     setJob(undefined);
     running.current = false;
+    void api.settings.get().then(setSettings); // the job's chip is now a "recent" chip
     if (!outcome.ok) {
       setMessage(failureMessage(outcome));
       void probe();
@@ -249,6 +264,17 @@ function Main({
   const changeSettings = async (patch: Partial<AppSettings>): Promise<void> =>
     setSettings(await api.settings.set(patch));
 
+  const shown =
+    scope === "all"
+      ? result
+      : library && {
+          total: filterChips(library, query).length,
+          chips: filterChips(library, query),
+        };
+  const favoriteIds = new Set(settings.favoriteChips);
+  const starChip = (c: ChipEntry): void =>
+    void changeSettings({ favoriteChips: toggleFavorite(settings.favoriteChips, c.id) });
+
   // The chip actions use the editor's current data, including unsaved edits.
   const buffer = editor ? { name: fileName, data: editor.data } : undefined;
   void rev;
@@ -270,12 +296,24 @@ function Main({
             filter={filter}
             onFilter={setFilter}
             facets={facets}
-            result={result}
+            result={shown}
             selectedId={chip?.id}
             onSelect={setChip}
+            scope={scope}
+            onScope={setScope}
+            favorites={favoriteIds}
+            onToggleFavorite={starChip}
+            scopeEmpty={
+              (scope === "favorites" && settings.favoriteChips.length === 0) ||
+              (scope === "recent" && settings.recentChips.length === 0)
+            }
           />
           <div className="stack">
-            <ChipDetail chip={chip} />
+            <ChipDetail
+              chip={chip}
+              favorite={chip ? favoriteIds.has(chip.id) : false}
+              onToggleFavorite={() => chip && starChip(chip)}
+            />
             <Actions
               chip={chip}
               device={device}

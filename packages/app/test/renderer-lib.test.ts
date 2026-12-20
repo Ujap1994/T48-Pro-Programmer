@@ -9,6 +9,7 @@ import {
   visibleRows,
 } from "../src/renderer/lib/format";
 import { buildInsertionSvg, insertionKind } from "../src/renderer/lib/insertion";
+import { MAX_FAVORITES, filterChips, toggleFavorite } from "../src/renderer/lib/chip-lists";
 
 const placeholders = (text: string): string[] =>
   [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]!).sort();
@@ -183,5 +184,34 @@ describe("number formatting", () => {
     expect(progressPercent(64, 128)).toBe(50);
     expect(progressPercent(0, 0)).toBe(0);
     expect(progressPercent(200, 100)).toBe(100);
+  });
+});
+
+describe("chip lists (favourites and recents)", () => {
+  it("toggleFavorite adds, removes and never grows beyond the cap", () => {
+    expect(toggleFavorite([], "A/B")).toEqual(["A/B"]);
+    expect(toggleFavorite(["A/B", "C/D"], "A/B")).toEqual(["C/D"]);
+    const full = Array.from({ length: MAX_FAVORITES }, (_, i) => `M/${i}`);
+    expect(toggleFavorite(full, "NEW/ONE")).toEqual(full);
+    expect(toggleFavorite(full, "M/3")).toHaveLength(MAX_FAVORITES - 1);
+  });
+
+  it("filterChips matches name or manufacturer, ignoring case, and keeps the order", () => {
+    const chips = [
+      { name: "24LC64", manufacturer: "MICROCHIP memory" },
+      { name: "W25Q64", manufacturer: "WINBOND" },
+      { name: "AT24C02", manufacturer: "ATMEL" },
+    ] as never[];
+    expect(filterChips(chips, "").map((c: { name: string }) => c.name)).toEqual([
+      "24LC64",
+      "W25Q64",
+      "AT24C02",
+    ]);
+    expect(filterChips(chips, "24c").map((c: { name: string }) => c.name)).toEqual(["AT24C02"]);
+    expect(filterChips(chips, "winb").map((c: { name: string }) => c.name)).toEqual(["W25Q64"]);
+    expect(filterChips(chips, "  64 ").map((c: { name: string }) => c.name)).toEqual([
+      "24LC64",
+      "W25Q64",
+    ]);
   });
 });

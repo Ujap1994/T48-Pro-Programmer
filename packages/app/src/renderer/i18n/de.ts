@@ -5,6 +5,7 @@ export const de: Record<keyof typeof en, string> = {
   "app.tagline": "Inoffizielle Open-Source-Software. Nicht mit dem Hardware-Hersteller verbunden.",
   "device.connected": "T48 verbunden",
   "device.disconnected": "Kein T48 gefunden",
+  "device.busy": "T48 wird von einem anderen Programm benutzt",
   "device.checking": "Suche nach dem T48…",
   "device.simulator": "Simulator",
   "device.firmware": "Firmware {version}",
@@ -26,6 +27,17 @@ export const de: Record<keyof typeof en, string> = {
   "chips.package": "Gehäuse",
   "chips.support": "Unterstützung",
   "chips.all": "Alle",
+  "chips.scope.label": "Anzeigen",
+  "chips.scope.all": "Alle",
+  "chips.scope.favorites": "Favoriten",
+  "chips.scope.recent": "Zuletzt",
+  "chips.favorite.add": "{name} zu den Favoriten hinzufügen",
+  "chips.favorite.remove": "{name} aus den Favoriten entfernen",
+  "chips.noFavorites":
+    "Noch keine Favoriten. Markiere einen Chip mit dem Stern, dann findest du ihn hier schnell wieder.",
+  "chips.noRecent":
+    "Noch keine zuletzt verwendeten Chips. Chips, die du liest, schreibst oder prüfst, erscheinen hier.",
+  "chip.favorite": "Favorit",
   "chips.select": "Wähle einen Chip, um zu beginnen.",
   "chips.loading": "Lade…",
   "chip.memory": "Speicher",
@@ -127,7 +139,10 @@ export const de: Record<keyof typeof en, string> = {
   "settings.updateCheck": "Nach neuen Versionen suchen",
   "settings.updateCheck.hint":
     "Fragt einmal täglich bei GitHub nach, ob es eine neuere Version gibt. Es wird nichts automatisch installiert.",
-  "settings.backupDir": "Backups werden gespeichert in",
+  "settings.backupDir": "Backups und gelesene Abbilder werden gespeichert in",
+  "settings.keepReads": "Gelesene Abbilder behalten",
+  "settings.keepReads.hint":
+    "Der Verlauf behält so viele deiner letzten Lesevorgänge. 0 = Lesevorgänge nicht speichern. Sicherungen vor dem Schreiben und Abbilder mit Notiz werden nie gelöscht.",
   "settings.about": "Über",
   "settings.version": "Version {version}",
   "settings.license":

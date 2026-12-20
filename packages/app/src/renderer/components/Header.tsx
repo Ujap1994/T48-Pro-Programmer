@@ -19,6 +19,8 @@ export function Header({
   const hint =
     device && !device.connected ? t(hasKey(hintKey) ? hintKey : "device.hint.other") : "";
   const tone = !device ? "wait" : device.connected ? "ok" : "bad";
+  // Only the USB interface is taken: say so instead of "not found".
+  const inUse = device?.error?.code === "DEVICE_BUSY";
   return (
     <header className="header">
       <div className="brand">
@@ -35,7 +37,9 @@ export function Header({
             ? t("device.checking")
             : device.connected
               ? t("device.connected")
-              : t("device.disconnected")}
+              : inUse
+                ? t("device.busy")
+                : t("device.disconnected")}
           {simulator && <span className="pill sim">{t("device.simulator")}</span>}
           {device?.info && (
             <span className="muted">
