@@ -5,13 +5,23 @@ import {
   isDownloadUrl,
   sanitizeChipIds,
   validateDumpId,
+  validateDiagPulls,
   validateNote,
   validateProfileCreate,
+  validateSelfTestRequest,
 } from "../src/main/ipc-validate";
 
 describe("closeDecision (Review Focus: closing while a job runs)", () => {
   it("closes immediately when idle", () => {
     expect(closeDecision({ busy: false })).toBe("close");
+  });
+
+  it("a live diagnostics session is not a job: closing cancels it without asking", () => {
+    expect(closeDecision({ busy: false, live: true })).toBe("cancel-and-close");
+    expect(closeDecision({ busy: true, live: true })).toBe("ask"); // a running job (or self-test) still asks
+    expect(closeDecision({ busy: true, live: true, confirmed: true })).toBe("cancel-and-close");
+    expect(closeDecision({ busy: true, live: true, confirmed: false })).toBe("stay");
+    expect(closeDecision({ busy: false, live: false })).toBe("close");
   });
 
   it("asks when a job runs; confirming cancels the job before closing, declining keeps the window", () => {
@@ -168,5 +178,30 @@ describe("validateProfileCreate (the renderer never sends a path)", () => {
         data: new Uint8Array(65 * 1024 * 1024),
       }),
     ).toMatchObject({ ok: false });
+  });
+});
+
+describe("diagnostics requests from the renderer", () => {
+  it("validateDiagPulls accepts only none, up and down", () => {
+    for (const mode of ["none", "up", "down"]) {
+      expect(validateDiagPulls({ pulls: mode })).toEqual({ ok: true, pulls: mode });
+    }
+    for (const bad of [null, "up", {}, { pulls: "sideways" }, { pulls: 1 }]) {
+      expect(validateDiagPulls(bad)).toMatchObject({ ok: false });
+    }
+  });
+
+  it("validateSelfTestRequest needs socketEmpty to be exactly true", () => {
+    expect(validateSelfTestRequest({ socketEmpty: true })).toEqual({ ok: true, socketEmpty: true });
+    for (const bad of [
+      null,
+      {},
+      { socketEmpty: false },
+      { socketEmpty: "true" },
+      { socketEmpty: 1 },
+      "x",
+    ]) {
+      expect(validateSelfTestRequest(bad)).toMatchObject({ ok: false });
+    }
   });
 });

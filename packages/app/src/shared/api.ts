@@ -5,9 +5,12 @@ import type {
   DeviceInfo,
   DumpRecord,
   JobPhase,
+  PinClass,
   PreflightReport,
   Profile,
   ProfileAction,
+  Rails,
+  SelfTestReport,
 } from "@t48/core";
 
 export type {
@@ -16,9 +19,12 @@ export type {
   DeviceInfo,
   DumpRecord,
   JobPhase,
+  PinClass,
   PreflightReport,
   Profile,
   ProfileAction,
+  Rails,
+  SelfTestReport,
 };
 
 export interface UpdateInfo {
@@ -69,6 +75,28 @@ export type JobEvent =
   | { type: "progress"; done: number; total: number };
 
 export type JobOutcome = { ok: true; result: JobResult } | { ok: false; failure: JobFailure };
+
+/** Pull resistors for the pin monitor: none (the start state), up or down. */
+export type PullMode = "none" | "up" | "down";
+
+export type DiagEvent =
+  | {
+      type: "sample";
+      /** Level of every pin (index 0 = pin 1; 56 entries). */
+      pins: boolean[];
+      overcurrent: boolean;
+      /** Only on about every fifth sample. */
+      rails?: Rails;
+      at: number;
+    }
+  | { type: "selftest-progress"; done: number; total: number }
+  | { type: "ended"; reason: "stopped" | "error"; message?: string };
+
+export type DiagStartOutcome = { ok: true; info: DeviceInfo } | { ok: false; failure: JobFailure };
+export type ScanOutcome =
+  { ok: true; classes: PinClass[]; overcurrent: boolean } | { ok: false; failure: JobFailure };
+export type SelfTestOutcome =
+  { ok: true; report: SelfTestReport } | { ok: false; failure: JobFailure };
 
 /** A stored profile as the profile tab shows it. */
 export interface ProfileView {
@@ -133,6 +161,17 @@ export interface T48Api {
     run(spec: JobSpec): Promise<JobOutcome>;
     cancel(): Promise<void>;
     onEvent(callback: (event: JobEvent) => void): () => void;
+  };
+  diagnostics: {
+    /** Opens a live session (passive: pins and supply rails are only read). */
+    start(request: { pulls: PullMode }): Promise<DiagStartOutcome>;
+    stop(): Promise<void>;
+    setPulls(request: { pulls: PullMode }): Promise<void>;
+    /** Pull-down and pull-up sample of every pin; works with or without a live session. */
+    scan(): Promise<ScanOutcome>;
+    /** Drives voltages onto every pin: only with an empty socket, and only with `socketEmpty: true`. */
+    selfTest(request: { socketEmpty: boolean }): Promise<SelfTestOutcome>;
+    onEvent(callback: (event: DiagEvent) => void): () => void;
   };
   history: {
     list(): Promise<DumpRecord[]>;

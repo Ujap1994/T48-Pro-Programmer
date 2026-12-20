@@ -1,6 +1,9 @@
 import {
   DumpHistory,
+  SelfTestRefusedError,
   T48Device,
+  runSelfTest,
+  scanPins,
   checkWriteSize,
   describeFailure,
   readChip,
@@ -11,7 +14,19 @@ import {
   type JobEvents,
   type Transport,
 } from "@t48/core";
-import type { DeviceState, JobEvent, JobOutcome, JobSpec } from "../shared/api";
+import type {
+  DeviceState,
+  DiagEvent,
+  DiagStartOutcome,
+  JobEvent,
+  JobFailure,
+  JobOutcome,
+  JobSpec,
+  PullMode,
+  ScanOutcome,
+  SelfTestOutcome,
+} from "../shared/api";
+import { LiveSession } from "./live-session";
 
 /** A second job was requested while one is still running. */
 export class JobBusyError extends Error {
@@ -46,16 +61,25 @@ export class DeviceService {
   private lastState: DeviceState = { connected: false };
   /** The probe that is running right now; the interface is exclusive, so jobs wait for it. */
   private probing: Promise<DeviceState> | undefined;
+  /** The live diagnostics session. It is not a job: it only reads, so it does not make the service busy. */
+  private session: LiveSession | undefined;
+  private startingSession = false;
 
   constructor(private readonly deps: DeviceServiceDeps) {}
 
+  /** A chip job or the self-test runs (the chip or the pins may be powered). */
   get busy(): boolean {
     return this.controller !== undefined;
   }
 
+  /** A live diagnostics session holds the programmer. */
+  get live(): boolean {
+    return this.session !== undefined || this.startingSession;
+  }
+
   /** Is a T48 reachable? While a job runs the last known state is returned. */
   probe(): Promise<DeviceState> {
-    if (this.busy) return Promise.resolve(this.lastState);
+    if (this.busy || this.live) return Promise.resolve(this.lastState);
     this.probing ??= this.probeOnce().finally(() => {
       this.probing = undefined;
     });
@@ -80,7 +104,7 @@ export class DeviceService {
   }
 
   async runJob(spec: JobSpec, emit: (event: JobEvent) => void): Promise<JobOutcome> {
-    if (this.controller) throw new JobBusyError();
+    if (this.controller || this.live) throw new JobBusyError();
     const controller = new AbortController();
     this.controller = controller;
     try {
@@ -117,6 +141,132 @@ export class DeviceService {
         };
       }
       return { ok: false, failure };
+    } finally {
+      this.controller = undefined;
+    }
+  }
+
+  // ---- Diagnostics -------------------------------------------------------------------------------
+
+  private busyFailure(): { ok: false; failure: JobFailure } {
+    return {
+      ok: false,
+      failure: {
+        code: "JOB_BUSY",
+        message: "The programmer is in use: stop the other job or the live view first.",
+      },
+    };
+  }
+
+  /** Opens a live session: the programmer is held, pins and rails are only read. */
+  async startLive(
+    options: { pulls: PullMode },
+    emit: (event: DiagEvent) => void,
+  ): Promise<DiagStartOutcome> {
+    if (this.controller || this.live) return this.busyFailure();
+    this.startingSession = true;
+    try {
+      await this.probing; // never claim the interface while a probe still holds it
+      const device = await T48Device.connect(this.deps.createTransport());
+      this.lastState = { connected: true, info: device.info };
+      const session = new LiveSession(device, options.pulls, emit, (error) => {
+        this.session = undefined;
+        const failure = describeFailure(error);
+        if (failure.code.startsWith("DEVICE_") || failure.code === "TRANSPORT") {
+          this.lastState = {
+            connected: false,
+            error: { code: failure.code, message: failure.message },
+          };
+        }
+        emit({ type: "ended", reason: "error", message: failure.message });
+      });
+      this.session = session;
+      try {
+        await session.start();
+      } catch (error) {
+        this.session = undefined;
+        await session.stop().catch(() => undefined);
+        throw error;
+      }
+      return { ok: true, info: device.info };
+    } catch (error) {
+      return { ok: false, failure: describeFailure(error) };
+    } finally {
+      this.startingSession = false;
+    }
+  }
+
+  async setLivePulls(mode: PullMode): Promise<void> {
+    await this.session?.setPulls(mode);
+  }
+
+  /** Ends the live session (nothing happens when none runs). */
+  async stopLive(): Promise<void> {
+    const session = this.session;
+    this.session = undefined;
+    await session?.stop();
+  }
+
+  /** Pull-down and pull-up sample of every pin, on the live session or on its own. */
+  async scan(): Promise<ScanOutcome> {
+    if (this.session) {
+      try {
+        return { ok: true, ...(await this.session.scan()) };
+      } catch (error) {
+        return { ok: false, failure: describeFailure(error) };
+      }
+    }
+    if (this.controller || this.startingSession) return this.busyFailure();
+    this.controller = new AbortController();
+    try {
+      await this.probing;
+      const device = await T48Device.connect(this.deps.createTransport());
+      try {
+        return { ok: true, ...(await scanPins(device)) };
+      } finally {
+        await device.close().catch(() => undefined);
+      }
+    } catch (error) {
+      return { ok: false, failure: describeFailure(error) };
+    } finally {
+      this.controller = undefined;
+    }
+  }
+
+  /**
+   * The programmer's hardware self-test. It drives voltages onto every pin and needs an EMPTY socket: without the
+   * explicit confirmation nothing is sent. It is a job (the window asks before closing, `cancel()` stops it).
+   */
+  async selfTest(
+    request: { socketEmpty: boolean },
+    emit: (event: DiagEvent) => void,
+  ): Promise<SelfTestOutcome> {
+    if (request.socketEmpty !== true) {
+      return {
+        ok: false,
+        failure: describeFailure(
+          new SelfTestRefusedError("Confirm that the socket is empty before the self-test."),
+        ),
+      };
+    }
+    if (this.controller || this.live) return this.busyFailure();
+    const controller = new AbortController();
+    this.controller = controller;
+    try {
+      await this.probing;
+      const device = await T48Device.connect(this.deps.createTransport());
+      try {
+        const report = await runSelfTest(device, {
+          socketEmpty: true,
+          signal: controller.signal,
+          onProgress: (done, total) => emit({ type: "selftest-progress", done, total }),
+        });
+        return { ok: true, report };
+      } finally {
+        await device.close().catch(() => undefined);
+      }
+    } catch (error) {
+      return { ok: false, failure: describeFailure(error) };
     } finally {
       this.controller = undefined;
     }

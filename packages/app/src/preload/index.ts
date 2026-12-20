@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { CH } from "../shared/channels";
-import type { JobEvent, T48Api, UpdateInfo } from "../shared/api";
+import type { DiagEvent, JobEvent, T48Api, UpdateInfo } from "../shared/api";
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
   const listener = (_event: unknown, payload: T): void => callback(payload);
@@ -19,6 +19,14 @@ const api: T48Api = {
     run: (spec) => ipcRenderer.invoke(CH.jobRun, spec),
     cancel: () => ipcRenderer.invoke(CH.jobCancel),
     onEvent: (callback) => subscribe<JobEvent>(CH.jobEvent, callback),
+  },
+  diagnostics: {
+    start: (request) => ipcRenderer.invoke(CH.diagStart, request),
+    stop: () => ipcRenderer.invoke(CH.diagStop),
+    setPulls: (request) => ipcRenderer.invoke(CH.diagSetPulls, request),
+    scan: () => ipcRenderer.invoke(CH.diagScan),
+    selfTest: (request) => ipcRenderer.invoke(CH.diagSelfTest, request),
+    onEvent: (callback) => subscribe<DiagEvent>(CH.diagEvent, callback),
   },
   history: {
     list: () => ipcRenderer.invoke(CH.historyList),

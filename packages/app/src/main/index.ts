@@ -12,7 +12,7 @@ import {
 import { readChipsFile } from "@t48/core/chips-file";
 import { nodeUsbBackend } from "@t48/core/usb-node";
 import { CH } from "../shared/channels";
-import type { AppSettings, JobEvent } from "../shared/api";
+import type { AppSettings, DiagEvent, JobEvent } from "../shared/api";
 import { closeDecision } from "./close-policy";
 import { DeviceService, JobBusyError } from "./device-service";
 import { dialogText, type Locale } from "./dialog-text";
@@ -20,9 +20,11 @@ import {
   isDownloadUrl,
   sanitizeChipIds,
   validateDumpId,
+  validateDiagPulls,
   validateJobSpec,
   validateNote,
   validateProfileCreate,
+  validateSelfTestRequest,
 } from "./ipc-validate";
 import { ProfileService, isProfileId } from "./profiles";
 import { SettingsStore, withRecent } from "./settings";
@@ -104,7 +106,7 @@ async function start(): Promise<void> {
 
   const requestClose = async (): Promise<void> => {
     if (closing) return;
-    const state = { busy: service.busy };
+    const state = { busy: service.busy, live: service.live };
     let decision = closeDecision(state);
     if (decision === "ask") {
       const t = dialogText(locale(settings.get()));
@@ -121,6 +123,7 @@ async function start(): Promise<void> {
     if (decision === "stay") return;
     if (decision === "cancel-and-close") {
       service.cancel();
+      await service.stopLive();
       for (let i = 0; i < 100 && service.busy; i++) await new Promise((r) => setTimeout(r, 50));
     }
     closing = true;
@@ -232,6 +235,26 @@ function registerIpc(
     }
   });
   ipcMain.handle(CH.jobCancel, () => service.cancel());
+  // Diagnostics: pins and rails are only read; the self-test needs an explicit "socket is empty".
+  const diag = (event: DiagEvent): void => send(CH.diagEvent, event);
+  ipcMain.handle(CH.diagStart, (_e, raw: unknown) => {
+    const checked = validateDiagPulls(raw);
+    if (!checked.ok)
+      return { ok: false, failure: { code: "INVALID_REQUEST", message: checked.message } };
+    return service.startLive({ pulls: checked.pulls }, diag);
+  });
+  ipcMain.handle(CH.diagStop, () => service.stopLive());
+  ipcMain.handle(CH.diagSetPulls, async (_e, raw: unknown) => {
+    const checked = validateDiagPulls(raw);
+    if (checked.ok) await service.setLivePulls(checked.pulls);
+  });
+  ipcMain.handle(CH.diagScan, () => service.scan());
+  ipcMain.handle(CH.diagSelfTest, (_e, raw: unknown) => {
+    const checked = validateSelfTestRequest(raw);
+    if (!checked.ok)
+      return { ok: false, failure: { code: "SELFTEST_REFUSED", message: checked.message } };
+    return service.selfTest({ socketEmpty: true }, diag);
+  });
   // The history is the backup folder. The renderer names a dump by id only; the path is made here.
   const history = (): DumpHistory =>
     DumpHistory.shared(settings.get().backupDir ?? defaultBackupDir());

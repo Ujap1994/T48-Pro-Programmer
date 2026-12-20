@@ -1,5 +1,5 @@
 import { isDumpId } from "@t48/core";
-import type { JobSpec, ProfileCreateRequest } from "../shared/api";
+import type { JobSpec, ProfileCreateRequest, PullMode } from "../shared/api";
 
 const MAX_CHIP_ID = 200;
 const MAX_DATA_BYTES = 64 * 1024 * 1024;
@@ -98,4 +98,26 @@ export function validateProfileCreate(
     request.suggestedName = r.suggestedName;
   }
   return { ok: true, request };
+}
+
+/** The pull setting of a diagnostics request. */
+export function validateDiagPulls(
+  raw: unknown,
+): { ok: true; pulls: PullMode } | { ok: false; message: string } {
+  const pulls =
+    typeof raw === "object" && raw !== null ? (raw as { pulls?: unknown }).pulls : undefined;
+  if (pulls === "none" || pulls === "up" || pulls === "down") return { ok: true, pulls };
+  return { ok: false, message: "The pull setting must be none, up or down." };
+}
+
+/** The self-test drives voltages onto every pin: only an explicit `socketEmpty: true` gets through. */
+export function validateSelfTestRequest(
+  raw: unknown,
+): { ok: true; socketEmpty: true } | { ok: false; message: string } {
+  const flag =
+    typeof raw === "object" && raw !== null
+      ? (raw as { socketEmpty?: unknown }).socketEmpty
+      : undefined;
+  if (flag === true) return { ok: true, socketEmpty: true };
+  return { ok: false, message: "The self-test needs the confirmation that the socket is empty." };
 }
