@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createChipDatabase } from "../../src/chips/database";
 import { readChipsFile } from "../../src/chips/file";
 import { PreflightFailedError } from "../../src/safety/checks";
+import { SimulatorTransport } from "../../src/simulator/simulator";
 import { safeWrite, type JobPhase } from "../../src/safety/safe-write";
 import { T48Device } from "../../src/t48/device";
 import { InvalidDataError, UnsupportedChipError, VerifyError } from "../../src/t48/errors";
@@ -117,5 +118,58 @@ describe("safeWrite", () => {
     expect(error.address).toBe(5);
     expect(existsSync(backupPath)).toBe(true);
     expect(recorder.commands().at(-1)).toBe(CMD.END);
+  });
+});
+
+describe("safeWrite and the chip ID", () => {
+  const withId = { ...lc64, chipId: 0xa1b2 };
+  const run = async (socketId: number, extra: { ignoreChipId?: boolean } = {}) => {
+    const sim = new SimulatorTransport({
+      contents: new Uint8Array(8192).fill(0xff),
+      id: { value: socketId },
+    });
+    const recorder = new Recorder(sim);
+    const device = await T48Device.connect(recorder);
+    dir = await mkdtemp(join(tmpdir(), "t48-id-"));
+    const outcome = await safeWrite(device, withId, marker, { backupDir: dir, ...extra }).then(
+      (result) => ({ result }),
+      (error: unknown) => ({ error }),
+    );
+    return { outcome, recorder, sim };
+  };
+
+  it("compares the ID once, before anything is read or written", async () => {
+    const { outcome, recorder } = await run(0xa1b2);
+    expect(outcome).toHaveProperty("result");
+    const commands = recorder.commands();
+    expect(commands.filter((c) => c === 0x05)).toHaveLength(1);
+    expect(commands.indexOf(0x05)).toBeLessThan(commands.indexOf(0x0d));
+    expect(commands.indexOf(0x05)).toBeLessThan(commands.indexOf(0x0c));
+  });
+
+  it("stops with the preflight report for the wrong chip, without reading or writing", async () => {
+    const { outcome, recorder } = await run(0x1234);
+    expect(outcome).toMatchObject({ error: expect.any(PreflightFailedError) });
+    expect(recorder.commands()).not.toContain(0x0d);
+    expect(recorder.commands()).not.toContain(0x0c);
+    expect(await readdir(dir!)).toEqual([]); // no backup was made either
+  });
+
+  it("`force` does not override a wrong chip ID", async () => {
+    const sim = new SimulatorTransport({ id: { value: 0x1234 } });
+    const device = await T48Device.connect(new Recorder(sim));
+    dir = await mkdtemp(join(tmpdir(), "t48-id-"));
+    await expect(
+      safeWrite(device, withId, marker, { backupDir: dir, force: true }),
+    ).rejects.toBeInstanceOf(PreflightFailedError);
+  });
+
+  it("writes the wrong chip only when the ID check is explicitly ignored, and the report says so", async () => {
+    const { outcome, recorder } = await run(0x1234, { ignoreChipId: true });
+    expect(outcome).toHaveProperty("result");
+    expect(recorder.commands()).not.toContain(0x05);
+    const report = (outcome as { result: { report: { checks: { id: string; status: string }[] } } })
+      .result.report;
+    expect(report.checks.find((c) => c.id === "chip-id")?.status).toBe("warn");
   });
 });

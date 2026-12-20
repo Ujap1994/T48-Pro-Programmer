@@ -1,9 +1,8 @@
 import { checkWriteSize } from "../chips/database";
 import type { ChipEntry } from "../chips/types";
 import type { T48Device } from "./device";
+import { ChipIdMismatchError, checkChipId } from "./chip-id";
 import { InvalidDataError, JobAbortedError, UnsupportedChipError, VerifyError } from "./errors";
-
-const PROTOCOL_I2C_24C = 0x01;
 
 export type JobPhase = "preflight" | "backup" | "write" | "verify";
 
@@ -12,20 +11,39 @@ export interface JobEvents {
   onProgress?(done: number, total: number): void;
   onPhase?(phase: JobPhase): void;
   signal?: AbortSignal;
+  /**
+   * `"ignore"` does not compare the chip ID before reading (the reference tool's `-y`; also used by the write flow,
+   * which has checked the ID in its pre-flight already). Default: compare, for chips that have an ID.
+   */
+  chipId?: "check" | "ignore";
 }
 
 export type VerifyResult =
   { ok: true } | { ok: false; firstMismatch: number; expected?: number; actual?: number };
 
-function assertSupported(chip: ChipEntry): void {
-  if (chip.type !== "memory" || chip.protocolId !== PROTOCOL_I2C_24C) {
+/** What the chip may be used for, from its capabilities (see `chips/database.ts`). */
+function assertCan(chip: ChipEntry, operation: "read" | "write"): void {
+  if (operation === "read" ? !chip.canRead : !chip.canWrite) {
     throw new UnsupportedChipError(
-      `${chip.name} is not supported yet: only I2C EEPROMs (24Cxx) can be programmed in this version.`,
+      operation === "write" && chip.canRead
+        ? `${chip.name} can be read, but not written yet: only I2C EEPROMs (24Cxx) can be written in this version.`
+        : `${chip.name} is not supported yet: this version reads memories whose read sequence is verified and writes I2C EEPROMs (24Cxx).`,
     );
   }
-  if (chip.readBuffer <= 0 || chip.writeBuffer <= 0 || chip.codeSize <= 0) {
+  if (
+    chip.readBuffer <= 0 ||
+    (operation === "write" && chip.writeBuffer <= 0) ||
+    chip.codeSize <= 0
+  ) {
     throw new UnsupportedChipError(`${chip.name} has an incomplete database entry.`);
   }
+}
+
+/** Compares the chip ID (for a chip that has one) unless the job says to ignore it. */
+async function requireChipId(device: T48Device, chip: ChipEntry, events: JobEvents): Promise<void> {
+  if (chip.chipId === 0 || events.chipId === "ignore") return;
+  const check = await checkChipId(device, chip);
+  if (!check.ok) throw new ChipIdMismatchError(check.expected, check.found, check.type);
 }
 
 /** Runs `work` between power-up and power-down; power-down is always attempted. */
@@ -34,7 +52,6 @@ async function inTransaction<T>(
   chip: ChipEntry,
   work: () => Promise<T>,
 ): Promise<T> {
-  assertSupported(chip);
   try {
     await device.beginTransaction(chip);
     return await work();
@@ -53,6 +70,8 @@ export async function readChip(
   chip: ChipEntry,
   events: JobEvents = {},
 ): Promise<Uint8Array> {
+  assertCan(chip, "read");
+  await requireChipId(device, chip, events);
   return inTransaction(device, chip, async () => {
     const total = chip.codeSize;
     const data = new Uint8Array(total);
@@ -96,7 +115,7 @@ export async function writeChip(
   data: Uint8Array,
   events: JobEvents = {},
 ): Promise<void> {
-  assertSupported(chip);
+  assertCan(chip, "write");
   const fit = checkWriteSize(chip, data.length);
   if (!fit.ok) throw new InvalidDataError(fit.reason);
   await inTransaction(device, chip, async () => {

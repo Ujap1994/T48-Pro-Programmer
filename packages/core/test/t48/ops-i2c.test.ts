@@ -116,10 +116,10 @@ describe("readChip (24LC64, replayed from the real device)", () => {
     expect(recorder.commands().at(-1)).toBe(CMD.END);
   });
 
-  it("refuses chips outside the I2C EEPROM family without sending anything", async () => {
+  it("refuses chips that are only listed (here a microcontroller) without sending anything", async () => {
     const { device, recorder } = await setup();
-    const spiFlash = db.chips.find((c) => c.protocolId === 0x03 && c.type === "memory")!;
-    await expect(readChip(device, spiFlash)).rejects.toBeInstanceOf(UnsupportedChipError);
+    const mcu = db.chips.find((c) => c.type === "mcu")!;
+    await expect(readChip(device, mcu)).rejects.toBeInstanceOf(UnsupportedChipError);
     expect(recorder.commands()).toEqual([0x00]);
   });
 });
@@ -257,7 +257,7 @@ describe("writeChip (24LC64, replayed from a real minipro write)", () => {
     expect(recorder.commands().at(-1)).toBe(CMD.END);
   });
 
-  it("refuses chips outside the I2C EEPROM family without sending anything", async () => {
+  it("refuses chips that can be read but not written (an SPI flash) without sending anything", async () => {
     const { device, recorder } = await setupWrite();
     const spiFlash = db.chips.find((c) => c.protocolId === 0x03 && c.type === "memory")!;
     await expect(
