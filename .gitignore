@@ -11,3 +11,6 @@ test-results/
 .env.*
 # local-only captures and personal dumps (never commit raw device dumps)
 /local/
+
+# Default backup folder of the command line when run from the repository root
+/t48-backups/

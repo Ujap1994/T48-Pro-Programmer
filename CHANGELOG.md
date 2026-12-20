@@ -5,6 +5,35 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
+### Added
+
+- **Dump history** (new *History* tab): every read and every automatic backup before a write is kept in the
+  backup folder, each with a small metadata file (chip, time, size, SHA-256, note). Open a dump in the editor,
+  compare two dumps (or one with the editor), save it, show it in the file manager, add a note, delete it, or
+  **restore** it: the dump is loaded, its chip selected and the normal write confirmation opens. Reads are
+  saved automatically (the newest 50 by default, changeable in the settings; 0 turns it off). Backups and dumps
+  with a note are never deleted automatically, and an unchanged re-read is not stored twice. Backups made by
+  older versions are listed too.
+- **Profiles ("jobs")** (new *Profiles* tab): a named recipe of chip, action (read, write or verify) and image
+  file. *Run* loads the chip and the file and goes through the normal flow, so a write still asks for
+  confirmation and makes its backup first. The image is stored as path, size and SHA-256: a file that has
+  **changed** since the profile was saved asks before it is used, a **missing** file can be chosen again, and
+  a profile for a chip that cannot be programmed yet is refused. *Save as profile…* on the Chip tab turns the
+  current data into a profile.
+- **Command line:** `t48 job <profile.json>` runs the same profile files (`--out` for read, `--dry-run`,
+  `--backup-dir`, `--accept-changed`). It never accepts `force`.
+- **Favourites and recents** in the chip picker: star a chip, switch between *All*, *Favourites* and *Recent*.
+  (The roadmap listed these for the first version, but they had not been built.)
+- Settings: how many read dumps the history keeps.
+
+### Changed
+
+- The header says **"T48 in use by another program"** when only the USB interface is taken, instead of
+  "No T48 found".
+- A backup now comes with a `<backup>.json` file next to the `.bin` file.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

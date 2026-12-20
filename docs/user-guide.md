@@ -17,14 +17,18 @@ This guide walks through every function of the app. Screenshots come from the bu
 - [13. Compare and checksums](#13-compare-and-checksums)
 - [14. The programmer's calculator](#14-the-programmers-calculator)
 - [15. The register view](#15-the-register-view)
+- [16. Dump history](#16-dump-history)
+- [17. Profiles](#17-profiles)
+- [18. Favourites and recents](#18-favourites-and-recents)
 
 ## 1. Connecting the programmer
 
 Plug in the T48 with a USB cable. The top right of the window shows the state:
 
 - **T48 connected**, with its firmware version: ready.
-- **No T48 found**, with a hint. The usual causes: the cable is not plugged in, or another program
-  (the vendor tool, or `minipro`) is using the programmer. Close it and press **Check again**.
+- **T48 in use by another program**: the programmer is there, but another program (the vendor tool, or
+  `minipro`) holds its USB interface. Close it and press **Check again**.
+- **No T48 found**, with a hint. The usual cause: the cable is not plugged in.
 
 The app only talks to the programmer while a job runs, so you can keep other programs installed.
 
@@ -38,6 +42,9 @@ narrow the list with **Manufacturer**, **Package** and **Support**.
 Each chip carries a **support badge** (hardware-verified, trace-verified, experimental, listed only).
 Read it before writing: the lower the level, the more careful you should be. See
 [how much to trust a chip](../README.md#how-much-to-trust-a-chip).
+
+Star a chip to keep it handy, and switch the list between **All**, **Favourites** and **Recent**, see
+[section 18](#18-favourites-and-recents).
 
 A plain name (such as `24LC64`) exists for several manufacturers. Pick the entry of your
 manufacturer, or the one your chip's markings match. In the command line the full id
@@ -64,6 +71,7 @@ This is the same convention as the IC symbol printed next to the socket on the p
 
 Select the chip and press **Read chip**. A progress bar shows the work, and **Cancel** stops it
 safely (the chip is powered down). The result appears in the hex view, and **Save as…** stores it in a file.
+Every read is also kept in the [dump history](#16-dump-history) automatically.
 
 ![Reading a chip](img/02-read-hex.png)
 
@@ -95,7 +103,9 @@ The gear icon opens the settings:
 
 - **Language**: *System language*, *English* or *Deutsch*. It changes immediately, no restart.
 - **Check for new versions**: on by default; see below.
-- The backup folder, the version, the license and the **disclaimer**.
+- **Reads to keep**: how many of your latest reads the [history](#16-dump-history) keeps (default 50;
+  `0` = reads are not saved). Backups before writes and dumps with a note are never deleted automatically.
+- The backup folder (it is also the history folder), the version, the license and the **disclaimer**.
 
 ![Settings](img/05-settings.png)
 
@@ -129,7 +139,7 @@ its contents while the app runs.
 
 | Message | What to do |
 |---------|------------|
-| *The programmer is in use by another program* | Close the vendor tool or `minipro`, then **Check again** |
+| *T48 in use by another program* / *The programmer is in use by another program* | Close the vendor tool or `minipro`, then **Check again** |
 | *Access to the programmer was denied* | Windows: install a WinUSB driver. Linux: install the [udev rule](../packaging/linux/60-t48-programmer.rules) |
 | *Lost contact with the programmer* | Check the cable; the chip was powered down. A half-written chip must be written again; your backup is in the backup folder |
 | *The programmer reported over-current* | The chip was powered down. Check the chip, its orientation and the insertion graphic |
@@ -206,3 +216,74 @@ field names, reserved bits) are remembered.
 The bundled register descriptions (DS1307, DS3231) were entered from datasheets and are marked
 **not verified**. More devices can be added as small JSON files, see
 [`data/registers/README.md`](../data/registers/README.md).
+
+## 16. Dump history
+
+Every **read** and every **automatic backup before a write** is kept, so an earlier state of a chip can always
+be found again. The **History** tab lists them, newest first:
+
+![Dump history](img/13-history.png)
+
+Each row shows the time, the chip, whether it is a **Read** or a **Backup**, the size, the first eight digits
+of its SHA-256 checksum, and a **note** you can type (saved when you leave the field). Per dump:
+
+- **Open in editor** loads it into the [hex editor](#11-the-hex-editor).
+- **Restore…** writes it back: the app loads the dump, selects its chip and opens the **normal write
+  confirmation**. After you confirm, the usual steps follow: safety checks, a new backup of what is on the chip
+  now, write, verification. There is no shortcut. It is disabled for older backups that do not say which chip
+  they came from (open those in the editor instead) and for dumps whose file is gone (shown as **Missing**).
+- **Save as…** stores a copy where you choose. **Show in folder** reveals the file.
+- **Delete…** asks first; for a backup it also warns that the earlier state of the chip cannot be restored without it.
+
+**Compare:** tick two dumps and press **Compare**, or tick one dump to compare it with the data currently in
+the editor. The result says whether they are identical, or how many bytes differ in how many ranges and where
+the first difference is.
+
+What is kept, and for how long: [Safety](safety.md#what-is-kept-and-what-is-never-deleted). In short, reads
+are kept up to the number set in the settings (default 50), **backups and dumps with a note are never deleted
+automatically**, and reading the same unchanged chip again does not create another copy.
+
+## 17. Profiles
+
+A **profile** remembers a *chip*, an *action* and, for writing and verifying, a *file*, so a job you repeat
+(for example programming the same firmware into one chip after the other) takes one click.
+
+![Profiles](img/14-profiles.png)
+
+**Creating one.** Select the chip on the Chip tab, then press **New profile…** (or **Save as profile…** on the
+Chip tab, which offers the data currently in the editor). Give it a name and choose the action:
+
+- **Write file to chip** and **Verify against file** need an image file: *Choose a file…*, or *Current editor
+  data*, which asks where to save it and then uses that file.
+- **Read chip** needs no file; the dump goes to the history.
+
+A chip this version cannot program yet (support level *Listed only*) cannot get a profile, and the file must
+have exactly the size of the chip.
+
+**Running one.** **Run** selects the chip, loads the file into the editor and then does exactly what you would
+do by hand. A **write** profile opens the normal confirmation (naming the profile) and makes its automatic
+backup first; a **verify** or **read** profile starts directly. The row remembers whether the last run
+succeeded.
+
+**Changed or missing files.** The profile stores the file's path, size and SHA-256 checksum. The list shows:
+
+- **File unchanged**: it is what the profile was saved with.
+- **File changed**: for example because you rebuilt the firmware. **Run** asks whether to use the file as it
+  is now; *Cancel* writes nothing. *Use new file* (also in the row) accepts the change and updates the checksum.
+- **File missing**: **Run** is disabled; **Choose file…** points the profile to the new location.
+
+A profile can **never** switch a safety check off. Deleting a profile keeps its image file.
+
+**On the command line.** Profile files are plain JSON; the Profiles tab shows where they are. `t48 job
+<file>` runs one without the app, with the same rules (see the [CLI reference](cli.md#profiles-t48-job)).
+
+## 18. Favourites and recents
+
+With almost 30,000 chips in the list, the chips you use should be one click away.
+
+![Favourites](img/15-favourites.png)
+
+- The **star** next to a chip (and next to its name in the details) adds it to your **Favourites**.
+- **Recent** lists the chips you last read, wrote or verified (the latest twelve).
+- The switch above the list chooses between **All**, **Favourites** and **Recent**; the search box narrows the
+  chosen list. Favourites and recents are remembered between runs.

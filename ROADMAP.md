@@ -56,8 +56,8 @@ formats BIN, Intel HEX, S-Record. Each family enters as *Experimental* or
 - Register view with configurable display and community-contributed register descriptions.
 - Compare two buffers, checksums (CRC, sums, MD5, SHA), binary / Intel HEX / S-record import and export.
 - Command line: `calc`, `checksum`, `diff`, `convert`.
-
-*Still open from this phase:* profiles ("jobs") and dump history.
+- Dump history: every read and every pre-write backup is kept, with notes, compare, restore.
+- Profiles ("jobs"): chip + action + file, run from the app or with `t48 job`. Favourites and recents in the chip picker.
 
 ### Phase 4 — Diagnostics · `v0.4`
 Self-test, over-current status, live voltage readout, ZIF pin monitor, chip ID

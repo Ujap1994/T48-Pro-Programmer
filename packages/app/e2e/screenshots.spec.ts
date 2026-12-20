@@ -68,6 +68,64 @@ test("documentation screenshots", async () => {
   await win.locator(".detail").waitFor();
   await shot(win, "08-adapter-package.png");
 
+  // ---- Favourites, profiles and history ----
+  for (const name of ["24LC64", "24LC256", "24C02"]) {
+    await selectChip(win, name);
+    await win.getByRole("button", { name: "Favourite", exact: true }).click();
+  }
+  await selectChip(win, "24LC64");
+  await win.fill(".search", "");
+  await win.getByRole("radio", { name: "Favourites" }).click();
+  await win.locator(".chip-row").nth(2).waitFor();
+  await shot(win, "15-favourites.png");
+  await win.getByRole("radio", { name: "All" }).click();
+
+  await win.getByRole("tab", { name: "Profiles" }).click();
+  const profiles = [
+    ["Clock firmware", "Write file to chip", true],
+    ["Dump the chip", "Read chip", false],
+  ] as const;
+  for (const [name, action, withFile] of profiles) {
+    await win.getByRole("button", { name: "New profile…" }).click();
+    const dialog = win.getByRole("dialog", { name: "New profile" });
+    await dialog.getByLabel("Name").fill(name);
+    await dialog.getByRole("radio", { name: action }).check();
+    if (withFile) {
+      await stubOpenDialog(app, file);
+      await dialog.getByRole("radio", { name: "Choose a file…" }).check();
+    }
+    await dialog.getByRole("button", { name: "Create" }).click();
+    await dialog.waitFor({ state: "detached" });
+  }
+  await win
+    .locator(".profile-row", { hasText: "Dump the chip" })
+    .getByRole("button", { name: "Run" })
+    .click();
+  await win.getByText(/Read 8 KiB from 24LC64/).waitFor();
+  await win.getByRole("tab", { name: "Profiles" }).click();
+  await win.locator(".profile-row").first().waitFor();
+  await win
+    .locator(".profiles code")
+    .evaluate(
+      (el) => (el.textContent = "~/Library/Application Support/T48 Pro Programmer/profiles"),
+    );
+  await shot(win, "14-profiles.png");
+
+  await win.getByRole("tab", { name: "History" }).click();
+  const backupRow = win.locator(".history-row", { has: win.locator(".kind.backup") });
+  await backupRow.getByLabel("Note").fill("Before the firmware change");
+  await backupRow.getByLabel("Note").blur();
+  for (const box of await win.locator(".history-row").getByRole("checkbox").all())
+    await box.check();
+  await win.getByRole("button", { name: "Compare" }).click();
+  await win.getByRole("status").filter({ hasText: "differ" }).waitFor();
+  await win
+    .locator(".history code")
+    .first()
+    .evaluate((el) => (el.textContent = "~/Documents/T48 Pro Programmer/Backups"));
+  await shot(win, "13-history.png");
+  await win.getByRole("tab", { name: "Chip" }).click();
+
   // ---- Phase 3 tools ----
   await win.getByRole("tab", { name: /Editor/ }).click();
   await win.locator('.ed-bytes [data-offset="16"]').click();

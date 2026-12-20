@@ -16,6 +16,26 @@ as important, **what it cannot check yet**.
 
 If anything fails, the chip is powered down, and the message tells you what happened. The backup stays.
 
+## What is kept, and what is never deleted
+
+Every dump the app makes is kept in the backup folder and listed in the **History** tab: the automatic
+backups before writes and the data of your reads. Next to each `<name>.bin` is a small `<name>.json` file
+with the chip, the time, the size, the SHA-256 and your note (it never contains a path).
+
+- **Backups before writes are never deleted by the app.** Neither are dumps you added a note to. You can
+  delete them yourself in the History tab, which asks first (and warns when it is a backup).
+- Reads are kept automatically, the newest 50 by default (also limited to 1 GiB together). Only the
+  oldest reads without a note are removed beyond that. The setting can turn it off (`0`).
+- An unchanged re-read of a chip is not stored twice.
+- If a read cannot be added to the history (full disk, folder not writable), you still get the data and a
+  message says so. If the **backup before a write** cannot be saved, the write does not start.
+- **Restoring** a dump uses the same path as any write: confirmation, safety checks, a new backup, write,
+  verification. There is no shortcut.
+
+**Profiles** only point to a file (path, size, SHA-256). If the file changed since the profile was saved, the app
+(and `t48 job`) refuses to use it until you say so; a profile cannot disable any safety check, and a chip that
+cannot be programmed yet is refused.
+
 ## The safety checks
 
 | Check | What it does | Status |

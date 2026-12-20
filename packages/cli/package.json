@@ -1,6 +1,6 @@
 {
   "name": "@t48/cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Command line interface for the T48 programmer",
   "license": "GPL-3.0-or-later",

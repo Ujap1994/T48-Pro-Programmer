@@ -205,7 +205,7 @@ export const en = {
   "profiles.intro":
     "A profile remembers a chip, an action and a file, so a job can be repeated with one click. Writing still asks for confirmation and makes a backup first.",
   "profiles.folder":
-    "Profile files are stored in the folder below. The command line can run them with t48 job FILE.json.",
+    "Profile files are plain JSON files; the command line runs them with t48 job FILE.json. Folder:",
   "profiles.new": "New profile…",
   "profiles.empty":
     "No profiles yet. Select a chip, then create one here, or use “Save as profile…” on the Chip tab.",
